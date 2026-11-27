@@ -97,10 +97,12 @@ applications:
         # Initial policies of the demo organizations, applied once after provisioning:
         # Mistral here. The operator chooses another provider explicitly with
         # VALUES=k3d-apps/fred/models-openai.yaml or models-mistral-openai.yaml.
+        # choice: dated chat models, never a `-latest` alias, so an evaluation
+        # names the model that ran. mistral-embed has a single version (2312).
         organization_models:
         - default:
             source_id: mistral
-            upstream_model_id: mistral-small-latest
+            upstream_model_id: mistral-small-2603
           embedding:
             source_id: mistral
             upstream_model_id: mistral-embed
@@ -108,9 +110,9 @@ applications:
           organization: Acme
           permitted:
           - source_id: mistral
-            upstream_model_id: mistral-small-latest
+            upstream_model_id: mistral-small-2603
           - source_id: mistral
-            upstream_model_id: mistral-medium-latest
+            upstream_model_id: mistral-medium-2604
           - source_id: mistral
             upstream_model_id: mistral-embed
           reasoning_enabled: []
@@ -118,7 +120,7 @@ applications:
           - mistral
         - default:
             source_id: mistral
-            upstream_model_id: mistral-small-latest
+            upstream_model_id: mistral-small-2603
           embedding:
             source_id: mistral
             upstream_model_id: mistral-embed
@@ -126,9 +128,9 @@ applications:
           organization: Globex
           permitted:
           - source_id: mistral
-            upstream_model_id: mistral-small-latest
+            upstream_model_id: mistral-small-2603
           - source_id: mistral
-            upstream_model_id: mistral-medium-latest
+            upstream_model_id: mistral-medium-2604
           - source_id: mistral
             upstream_model_id: mistral-embed
           reasoning_enabled: []
