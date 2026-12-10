@@ -632,6 +632,13 @@ alone goes into `opensearch-http-ca` ConfigMaps in `fred-infra` and `fred-weaver
 OpenSearch probes and the existing HTTP provisioning Jobs use this CA in TLS mode.
 Dashboards, Fluent Bit and existing Python transport policies are outside this lot.
 
+Weaver mounts the public workstation CA bundle from the infrastructure-owned
+`node-ca` ConfigMap, as a directory without `subPath`. `make k3d-up` refreshes this
+snapshot from the system bundle. Replacing the host file (for example during an
+OS certificate update) cannot break new pod mounts. Restart clients after an
+intentional trust change if they cache their TLS roots. The node's own registry
+trust remains separate; no certificate verification is disabled.
+
 Control Plane retains `SSL_CERT_FILE=/etc/fred/node-ca/ca-certificates.crt` and adds
 `SSL_CERT_DIR=/etc/fred/opensearch-ca`. In the pinned Linux dependency chain
 (reqwest 0.13.5 `rustls` -> rustls-platform-verifier 0.7.1 -> rustls-native-certs 0.8.4),

@@ -27,6 +27,18 @@ spec:
   type: ExternalName
   externalName: {{ . }}.{{ $.Release.Namespace }}.svc.cluster.local
 {{- end }}
+{{- if $.Values.nodeCaBundle }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: node-ca
+  namespace: {{ $namespace }}
+  labels:
+    {{- include "fred-stack.labels" $ | nindent 4 }}
+data:
+  ca-certificates.crt: {{ $.Values.nodeCaBundle | quote }}
+{{- end }}
 {{- $secrets := dict }}
 {{- range $key, $value := $foundation }}
 {{- range $prefix := $config.sharedSecrets }}

@@ -3,6 +3,9 @@ fullnameOverride: ""
 
 imagePullPolicy: IfNotPresent
 
+# Public workstation trust, supplied by Helmfile from the system CA bundle.
+nodeCaBundle: ""
+
 # Opt-in OTLP file collection; k3d/tracing.yaml.gotmpl supplies Fred's safe pipeline.
 otelCollector:
   enabled: false

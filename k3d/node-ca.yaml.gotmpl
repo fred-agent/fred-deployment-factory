@@ -1,0 +1,8 @@
+{{- /* Copy public workstation trust through Kubernetes, never a bind-mounted inode. */ -}}
+{{- $bundle := "" -}}
+{{- range list "/etc/ssl/certs/ca-certificates.crt" "/etc/pki/tls/certs/ca-bundle.crt" -}}
+{{- if and (not $bundle) (isFile .) -}}
+{{- $bundle = readFile . -}}
+{{- end -}}
+{{- end -}}
+nodeCaBundle: {{ required "No system CA bundle found on this workstation" $bundle | quote }}

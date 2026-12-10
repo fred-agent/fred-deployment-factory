@@ -25,6 +25,21 @@ def render(values):
 
 
 class HistoryManifests(unittest.TestCase):
+    def test_workstation_trust_uses_configmaps_not_host_file_mounts(self):
+        manifests = render({"nodeCaBundle": "PUBLIC-WORKSTATION-CA\n"})
+        for namespace in ("fred-weaver", "fred-swift"):
+            self.assertEqual(manifests["ConfigMap", namespace, "node-ca"]["data"],
+                             {"ca-certificates.crt": "PUBLIC-WORKSTATION-CA\n"})
+        values = yaml.safe_load((ROOT / "k3d-apps/fred/values-weaver.yaml").read_text())
+        for name in ("control-plane-backend", "fred-agents",
+                     "knowledge-flow-backend", "knowledge-flow-worker"):
+            app = values["applications"][name]
+            volume = next(v for v in app["extraVolumes"] if v["name"] == "node-ca")
+            self.assertEqual(volume, {"name": "node-ca", "configMap": {"name": "node-ca"}})
+            mount = next(v for v in app["extraVolumeMounts"] if v["name"] == "node-ca")
+            self.assertEqual(mount, {"name": "node-ca", "mountPath": "/etc/fred/node-ca",
+                                     "readOnly": True})
+
     def test_make_reuses_operator_tls_before_explicit_overrides(self):
         with tempfile.TemporaryDirectory() as directory:
             retained = Path(directory) / "http-tls.values.yaml"
