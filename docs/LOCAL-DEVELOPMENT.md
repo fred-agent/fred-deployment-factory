@@ -70,9 +70,22 @@ source docker/.mock-mcp-oauth/fred.env
 make -C /path/to/fred/apps/fred-agents run-prod
 ```
 
-The environment supplies the runtime trust bundle and Fernet key. Open the HTTPS Swift frontend at
-`https://localhost:8443`. Trust `docker/.mock-mcp-oauth/server.crt` in the
-test browser. The mock expects the callback at
+The environment supplies the runtime trust bundle and Fernet key. With the
+Swift frontend dependencies installed, start its HTTPS frontend in a new shell
+from the deployment factory:
+
+```bash
+factory="$PWD"
+cd /path/to/fred/apps/frontend
+node "$factory/docker/mock-mcp-oauth/serve-fred-https.mjs"
+```
+
+Keep the Swift defaults using `http://localhost:8080/realms/app` for the
+local Keycloak realm when testing from HTTPS. Add `https://localhost:8443/*`
+to the local Keycloak browser client's redirect
+URIs and `https://localhost:8443` to its web origins. Trust
+`docker/.mock-mcp-oauth/server.crt` in the test browser. Open
+`https://localhost:8443`. The mock expects the callback at
 `https://localhost:8443/fred/agents/v2/agents/mcp-oauth/callback`.
 For another HTTPS frontend, set `MOCK_MCP_OAUTH_CALLBACK_URL` when starting
 the mock and match `mcp_oauth.public_runtime_url` in Fred.
