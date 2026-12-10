@@ -58,6 +58,29 @@ First login: register, paste the bootstrap token printed by `docker-prepare`,
 then accept the terms. Continue with Fred's
 [first start](https://github.com/ThalesGroup/fred/blob/weaver/deploy/k3d/README.md#first-start).
 
+### Mock MCP OAuth
+
+Run `make mock-mcp-oauth-up` to start the loopback HTTPS MCP server with one
+`oauth_ping` tool. In Swift's `configuration_prod.yaml`, set `enabled: true`
+for **OAuth Ping** under `mcp_catalog_external.servers`. Source the generated
+environment before starting the Swift agent runtime:
+
+```bash
+source docker/.mock-mcp-oauth/fred.env
+make -C /path/to/fred/apps/fred-agents run-prod
+```
+
+The environment supplies the runtime trust bundle and Fernet key. Open the HTTPS Swift frontend at
+`https://localhost:8443`. Trust `docker/.mock-mcp-oauth/server.crt` in the
+test browser. The mock expects the callback at
+`https://localhost:8443/fred/agents/v2/agents/mcp-oauth/callback`.
+For another HTTPS frontend, set `MOCK_MCP_OAUTH_CALLBACK_URL` when starting
+the mock and match `mcp_oauth.public_runtime_url` in Fred.
+
+Select **OAuth Ping** for a test agent, connect from the plug menu and call
+`oauth_ping`. The mock grants consent and its access token expires after
+60 seconds. Run `make mock-mcp-oauth-down` to end the recipe.
+
 ## Docker Compose: Weaver (default) or Swift on the host
 
 The Compose services and k3d publish the same host ports: stop one before starting the

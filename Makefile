@@ -258,6 +258,16 @@ mock-oidc-up: ## Start the opt-in local generic OIDC test provider
 mock-oidc-down: ## Stop the local generic OIDC test provider
 	docker compose -f docker/docker-compose-mock-oidc.yml -p mock-oidc down
 
+MOCK_MCP_OAUTH_COMPOSE := docker compose -f docker/docker-compose-mock-mcp-oauth.yml -p mock-mcp-oauth
+
+.PHONY: mock-mcp-oauth-up mock-mcp-oauth-down
+mock-mcp-oauth-up: ## Start the opt-in local MCP OAuth test server
+	@bash docker/mock-mcp-oauth/prepare.sh
+	$(MOCK_MCP_OAUTH_COMPOSE) up --build -d --wait mock-mcp-oauth
+
+mock-mcp-oauth-down: ## Stop the local MCP OAuth test server
+	$(MOCK_MCP_OAUTH_COMPOSE) down
+
 keycloak-generic-oidc: ## Opt in to generic OIDC token claims on the local Keycloak realm
 	$(DOCKER_KEYCLOAK_HELPER_ENV) STRICT="$(STRICT)" bash docker/keycloak/generic-oidc-profile.sh apply
 

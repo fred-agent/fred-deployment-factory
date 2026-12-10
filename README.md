@@ -188,6 +188,15 @@ Docker runs one line at a time; use k3d to run both side by side.
 | Resume infrastructure | `make docker-start` | `make docker-swift-start` |
 | Start Fred processes | `make -C ~/Work/weaver/fred run` | `make -C ~/Work/swift/fred run` |
 
+### Test MCP OAuth on Swift
+
+```bash
+make mock-mcp-oauth-up
+make mock-mcp-oauth-down
+```
+
+[Connect a local Swift runtime to the mock](docs/LOCAL-DEVELOPMENT.md#mock-mcp-oauth).
+
 ## Technical reference
 
 Only for troubleshooting or maintaining the installation:

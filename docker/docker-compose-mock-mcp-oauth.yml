@@ -1,0 +1,23 @@
+services:
+  mock-mcp-oauth:
+    build: ./mock-mcp-oauth
+    ports:
+      - "127.0.0.1:8445:8445"
+    environment:
+      MOCK_MCP_OAUTH_CALLBACK_URL: ${MOCK_MCP_OAUTH_CALLBACK_URL:-https://localhost:8443/fred/agents/v2/agents/mcp-oauth/callback}
+    volumes:
+      - ./.mock-mcp-oauth/server.pem:/tls/server.pem:ro
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - >
+          import ssl, urllib.request;
+          context = ssl.create_default_context(cafile="/tls/server.pem");
+          urllib.request.urlopen(
+          "https://localhost:8445/.well-known/oauth-authorization-server",
+          context=context, timeout=2).close()
+      interval: 3s
+      timeout: 3s
+      retries: 15
