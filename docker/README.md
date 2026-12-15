@@ -466,6 +466,24 @@ Docker stack includes logging; the ordinary stop/down/wipe commands handle it to
 This validates local output and field queries; GKE timestamp/severity promotion
 still requires a canary in Cloud Logging.
 
+### Monitor Fred worktrees
+
+With this logging stack running, use `wtf run --grafana` from a Fred checkout.
+Open the printed Grafana link to preselect that checkout and refresh every five
+seconds. The **Worktree** selector also lets you switch checkouts within the
+same dashboard. **Service** and **Severity** filter the log panel.
+
+The status table uses task lifecycle reports and readiness probes from `wtf`.
+**Running** for a worker means its process is alive. **Offline** means it has
+stopped reporting for 30 seconds. Offline rows remain while the worktree has
+been seen within the last hour.
+
+Alloy receives worktree logs on `127.0.0.1:12346` by default and uses the
+existing Loki datasource. If you change `FRED_WORKTREE_LOG_PORT` in Docker
+Compose, pass the same value to `wtf`. Worktree launches stream from memory
+and keep terminal output available. Loki still retains received output for 72
+hours by default.
+
 ### Switch Fred between terminal and Grafana
 
 From deployment-factory, with Fred dependencies and per-app `.env` files prepared:

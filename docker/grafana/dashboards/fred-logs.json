@@ -1,7 +1,7 @@
 {
   "uid": "fred-local-logs",
   "title": "Fred Logs",
-  "description": "Local Fred logs: timestamp, service, severity and message. Expand a line for all fields and quick include/exclude filters.",
+  "description": "Local Fred logs and worktree service status.",
   "tags": [
     "fred",
     "logs",
@@ -9,7 +9,7 @@
   ],
   "timezone": "browser",
   "schemaVersion": 41,
-  "version": 1,
+  "version": 2,
   "editable": false,
   "refresh": "",
   "time": {
@@ -28,6 +28,27 @@
   "templating": {
     "list": [
       {
+        "name": "worktree",
+        "label": "Worktree",
+        "type": "query",
+        "datasource": {
+          "type": "loki",
+          "uid": "fred-logs"
+        },
+        "query": "label_values({environment=\"dev\"}, worktree)",
+        "definition": "label_values({environment=\"dev\"}, worktree)",
+        "refresh": 2,
+        "sort": 1,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "options": [],
+        "allowCustomValue": true
+      },
+      {
         "name": "service",
         "label": "Service",
         "type": "query",
@@ -35,8 +56,8 @@
           "type": "loki",
           "uid": "fred-logs"
         },
-        "query": "label_values({environment=\"dev\"}, service)",
-        "definition": "label_values({environment=\"dev\"}, service)",
+        "query": "label_values({environment=\"dev\", worktree=~`${worktree:regex}`, source!~\"wtf-(status|inventory)\"}, service)",
+        "definition": "label_values({environment=\"dev\", worktree=~`${worktree:regex}`, source!~\"wtf-(status|inventory)\"}, service)",
         "refresh": 2,
         "sort": 1,
         "multi": true,
@@ -53,15 +74,8 @@
       {
         "name": "severity",
         "label": "Severity",
-        "type": "query",
-        "datasource": {
-          "type": "loki",
-          "uid": "fred-logs"
-        },
-        "query": "label_values({environment=\"dev\"}, severity)",
-        "definition": "label_values({environment=\"dev\"}, severity)",
-        "refresh": 2,
-        "sort": 1,
+        "type": "custom",
+        "query": "TRACE,DEBUG,INFO,NOTICE,WARNING,ERROR,CRITICAL",
         "multi": true,
         "includeAll": true,
         "allValue": ".*",
@@ -89,6 +103,132 @@
   },
   "panels": [
     {
+      "id": 2,
+      "type": "table",
+      "title": "Worktree service status",
+      "description": "Ready means the API or frontend answered its local probe. Running means the task process is alive. Offline means status updates have expired.",
+      "datasource": {
+        "type": "loki",
+        "uid": "fred-logs"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "fred-logs"
+          },
+          "editorMode": "code",
+          "expr": "last_over_time({environment=\"dev\", source=\"wtf-status\", worktree=~`${worktree:regex}`} | json | unwrap state | __error__=\"\" [30s]) by (worktree, service) or on (worktree, service) (0 * sum by (worktree, service) (count_over_time({environment=\"dev\", source=\"wtf-inventory\", worktree=~`${worktree:regex}`}[1h])))",
+          "queryType": "instant"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "worktree": 0,
+              "service": 1,
+              "Value": 2
+            },
+            "renameByName": {
+              "worktree": "Worktree",
+              "service": "Service",
+              "Value": "Status",
+              "Value #A": "Status"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Offline",
+                  "color": "gray",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Starting",
+                  "color": "orange",
+                  "index": 1
+                },
+                "2": {
+                  "text": "Running",
+                  "color": "green",
+                  "index": 2
+                },
+                "3": {
+                  "text": "Ready",
+                  "color": "green",
+                  "index": 3
+                },
+                "4": {
+                  "text": "Unhealthy",
+                  "color": "red",
+                  "index": 4
+                },
+                "5": {
+                  "text": "Failed",
+                  "color": "red",
+                  "index": 5
+                },
+                "6": {
+                  "text": "Stopped",
+                  "color": "gray",
+                  "index": 6
+                }
+              }
+            }
+          ]
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byType",
+              "options": "number"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "Service",
+            "desc": false
+          }
+        ]
+      }
+    },
+    {
       "id": 1,
       "type": "logs",
       "title": "Fred logs",
@@ -101,7 +241,7 @@
         "h": 22,
         "w": 24,
         "x": 0,
-        "y": 0
+        "y": 9
       },
       "targets": [
         {
@@ -110,7 +250,7 @@
             "type": "loki",
             "uid": "fred-logs"
           },
-          "expr": "{environment=\"dev\", service=~\"${service:regex}\", severity=~\"${severity:regex}\"} | json | drop __error__, __error_details__, service_extracted, service_role_extracted, severity_extracted, level | label_format raw_record=\"{{ __line__ }}\", severity=\"{{ if .severity }}{{ .severity }}{{ else }}{{ .detected_level }}{{ end }}\" | drop detected_level | line_format `{{ if or .message .msg }}{{ if eq .service \"control-plane\" }}{{ printf \"\\x1b[96m\" }}{{ else if eq .service \"knowledge-flow\" }}{{ printf \"\\x1b[94m\" }}{{ else if eq .service \"fred-agents\" }}{{ printf \"\\x1b[95m\" }}{{ else if eq .service \"control-plane-worker\" }}{{ printf \"\\x1b[96m\" }}{{ else if eq .service \"knowledge-flow-worker\" }}{{ printf \"\\x1b[93m\" }}{{ else if eq .service \"frontend\" }}{{ printf \"\\x1b[92m\" }}{{ else }}{{ printf \"\\x1b[37m\" }}{{ end }}{{ printf \"%-24s\" .service }}{{ printf \"\\x1b[0m\" }} {{ if .message }}{{ .message }}{{ else }}{{ .msg }}{{ end }}{{ else }}{{ __line__ }}{{ end }}`",
+          "expr": "{environment=\"dev\", worktree=~`${worktree:regex}`, source!~\"wtf-(status|inventory)\", service=~\"${service:regex}\"} | json | drop __error__, __error_details__, service_extracted, service_role_extracted, severity_extracted, level | label_format raw_record=\"{{ __line__ }}\", severity=`{{ $level := upper (default .detected_level .severity) }}{{ if eq $level \"WARN\" }}WARNING{{ else if eq $level \"FATAL\" }}CRITICAL{{ else }}{{ $level }}{{ end }}` | severity=~\"${severity:regex}\" | drop detected_level | line_format `{{ if or .message .msg }}{{ if eq .service \"control-plane\" }}{{ printf \"\\x1b[96m\" }}{{ else if eq .service \"knowledge-flow\" }}{{ printf \"\\x1b[94m\" }}{{ else if eq .service \"fred-agents\" }}{{ printf \"\\x1b[95m\" }}{{ else if eq .service \"control-plane-worker\" }}{{ printf \"\\x1b[96m\" }}{{ else if eq .service \"fred-agents-worker\" }}{{ printf \"\\x1b[95m\" }}{{ else if eq .service \"knowledge-flow-worker\" }}{{ printf \"\\x1b[93m\" }}{{ else if eq .service \"frontend\" }}{{ printf \"\\x1b[92m\" }}{{ else }}{{ printf \"\\x1b[37m\" }}{{ end }}{{ printf \"%-24s\" .service }}{{ printf \"\\x1b[0m\" }} {{ if .message }}{{ .message }}{{ else }}{{ .msg }}{{ end }}{{ else }}{{ if .service }}{{ printf \"%-24s\" .service }} {{ end }}{{ __line__ }}{{ end }}`",
           "queryType": "range",
           "maxLines": 1000
         }

@@ -229,7 +229,6 @@ fred-stop: ## Stop only the Fred processes started by fred-json/fred-text
 
 logging-up: ## Start Loki, Alloy and Grafana for local JSON log exploration
 	@mkdir -p -m 700 "$(FRED_LOG_DIR)"
-	@chmod 700 "$(FRED_LOG_DIR)"
 	$(DOCKER_COMPOSE_BASE)logging.yml -p logging up -d
 	$(DOCKER_COMPOSE_BASE)grafana.yml -p grafana up -d
 

@@ -2,6 +2,16 @@ logging {
   level = "info"
 }
 
+loki.source.api "worktrees" {
+  http {
+    listen_address = "0.0.0.0"
+    listen_port = 12346
+  }
+  labels = {environment = "dev"}
+  use_incoming_timestamp = true
+  forward_to = [loki.process.fred.receiver]
+}
+
 loki.source.file "fred" {
   targets = [{__path__ = "/var/log/fred/*.log", environment = "dev", source = "host"}]
   file_match {
@@ -57,8 +67,14 @@ loki.process "fred" {
     }
     drop_malformed = false
   }
+  stage.match {
+    selector = "{source=~\"host|docker\"}"
+    stage.labels {
+      values = {service = "", service_role = ""}
+    }
+  }
   stage.labels {
-    values = {service = "", service_role = "", severity = ""}
+    values = {severity = ""}
   }
   stage.template {
     source = "event_timestamp"
