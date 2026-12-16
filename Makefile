@@ -259,22 +259,13 @@ mock-oidc-down: ## Stop the local generic OIDC test provider
 	docker compose -f docker/docker-compose-mock-oidc.yml -p mock-oidc down
 
 MOCK_MCP_OAUTH_COMPOSE := docker compose -f docker/docker-compose-mock-mcp-oauth.yml -p mock-mcp-oauth
-MOCK_MCP_OAUTH_CA_BUNDLE := $(CURDIR)/docker/.mock-mcp-oauth/ca-bundle.pem
 
-.PHONY: mock-mcp-oauth-up mock-mcp-oauth-down mock-mcp-oauth-run-agents mock-mcp-oauth-run-frontend
+.PHONY: mock-mcp-oauth-up mock-mcp-oauth-down
 mock-mcp-oauth-up: ## Start the opt-in local MCP OAuth test server
-	@bash docker/mock-mcp-oauth/prepare.sh
 	$(MOCK_MCP_OAUTH_COMPOSE) up --build -d --wait mock-mcp-oauth
 
 mock-mcp-oauth-down: ## Stop the local MCP OAuth test server
 	$(MOCK_MCP_OAUTH_COMPOSE) down
-
-mock-mcp-oauth-run-agents: ## Run Swift Fred Agents with the mock MCP OAuth trust bundle
-	@test -r "$(MOCK_MCP_OAUTH_CA_BUNDLE)" || { echo "Run make mock-mcp-oauth-up first." >&2; exit 1; }
-	$(MAKE) -C "$(FRED_CHECKOUT)/apps/fred-agents" run-prod SSL_CERT_FILE="$(MOCK_MCP_OAUTH_CA_BUNDLE)"
-
-mock-mcp-oauth-run-frontend: ## Start the Swift HTTPS frontend and a dedicated Chromium session
-	cd "$(FRED_CHECKOUT)/apps/frontend" && node "$(CURDIR)/docker/mock-mcp-oauth/serve-fred-https.mjs" --open
 
 keycloak-generic-oidc: ## Opt in to generic OIDC token claims on the local Keycloak realm
 	$(DOCKER_KEYCLOAK_HELPER_ENV) STRICT="$(STRICT)" bash docker/keycloak/generic-oidc-profile.sh apply

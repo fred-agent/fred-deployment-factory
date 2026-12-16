@@ -10,7 +10,7 @@ from mcp.server.auth.settings import ClientRegistrationOptions
 from mcp.shared.auth import OAuthClientInformationFull
 from pydantic import AnyUrl
 
-ISSUER = "https://localhost:8445/"
+ISSUER = "http://localhost:8445/"
 CLIENT_ID = "fred-mock-mcp-oauth"
 
 
@@ -52,7 +52,6 @@ async def main():
             mcp.http_app(path="/mcp", stateless_http=True),
             host="0.0.0.0",
             port=8445,
-            ssl_certfile="/tls/server.pem",
             access_log=False,
         )
     ).serve()
