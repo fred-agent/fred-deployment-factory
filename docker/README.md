@@ -413,15 +413,16 @@ Hereunder, these are the information to connect to each service with their _loca
 With the existing Docker foundation running, `make logging-up` starts Loki and Alloy
 and the existing Grafana on http://localhost:3002. It preserves `docker/.env`.
 Open http://localhost:3002/d/fred-local-logs/fred-logs (also the default home dashboard).
-The compact view shows **timestamp · severity · service · message**, with stable
-service colors and Grafana's native severity colors.
+Log lines show Grafana's native severity, then the time, service and message.
+The time uses the dashboard's time zone and displays hours, minutes, seconds
+and milliseconds. Expanded details keep the original timestamp and record.
 Use the **Service** and **Severity** dropdowns to select one or more values.
 Expand a line for all parsed fields and its original **raw_record**, then use
 the include/exclude buttons to add **Field filters**; clear them to reset the view.
 The dashboard keeps raw records in Loki unchanged and formats only query results.
-Native text lines remain visible when All is selected. Severity appears once, in
-Grafana's native level column beside the timestamp. In expanded details, `severity`
-is the collected severity and the only severity-related field shown. An Extract
+Native text lines remain visible when All is selected. The native level column
+shows the collected or detected severity. In expanded details, `severity` is
+the collected or detected severity. An Extract
 fields panel transformation maps it to Grafana's internal level column, preserving
 native colors without adding another field to log details. Loki still stores
 `detected_level` as structured metadata (`discover_log_levels` defaults to true);
@@ -473,10 +474,12 @@ Open the printed Grafana link to preselect that checkout and refresh every five
 seconds. The **Worktree** selector also lets you switch checkouts within the
 same dashboard. **Service** and **Severity** filter the log panel.
 
-The status table uses task lifecycle reports and readiness probes from `wtf`.
-**Running** for a worker means its process is alive. **Offline** means it has
-stopped reporting for 30 seconds. Offline rows remain while the worktree has
-been seen within the last hour.
+The service strip uses task lifecycle reports and readiness probes from `wtf`.
+A green dot means the service is ready or the worker process is running.
+An amber marker indicates startup, a red cross indicates a failure or unhealthy
+service, and a gray ring indicates a stopped or offline service. A service is
+offline after 30 seconds without status updates and remains visible while the
+worktree has been seen within the last hour.
 
 Alloy receives worktree logs on `127.0.0.1:12346` by default and uses the
 existing Loki datasource. If you change `FRED_WORKTREE_LOG_PORT` in Docker
