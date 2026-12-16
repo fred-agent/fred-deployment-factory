@@ -9,7 +9,7 @@
   ],
   "timezone": "browser",
   "schemaVersion": 41,
-  "version": 5,
+  "version": 6,
   "editable": false,
   "refresh": "",
   "time": {
@@ -106,7 +106,7 @@
       "id": 2,
       "type": "stat",
       "title": "Services",
-      "description": "Green: ready or running. Amber: starting. Red: unhealthy or failed. Gray: stopped or offline. API and frontend status uses local probes. Worker status reflects process state.",
+      "description": "Tile colors match the service names in the logs. Green dot: ready or running. Amber dot: starting. Red cross: unhealthy or failed. Gray circle: stopped or offline. API and frontend status uses local probes. Worker status reflects process state.",
       "datasource": {
         "type": "loki",
         "uid": "fred-logs"
@@ -173,45 +173,118 @@
               "type": "value",
               "options": {
                 "0": {
-                  "text": "○",
-                  "color": "gray",
+                  "text": "⚪",
                   "index": 0
                 },
                 "1": {
-                  "text": "◐",
-                  "color": "orange",
+                  "text": "🟠",
                   "index": 1
                 },
                 "2": {
-                  "text": "●",
-                  "color": "green",
+                  "text": "🟢",
                   "index": 2
                 },
                 "3": {
-                  "text": "●",
-                  "color": "green",
+                  "text": "🟢",
                   "index": 3
                 },
                 "4": {
-                  "text": "×",
-                  "color": "red",
+                  "text": "❌",
                   "index": 4
                 },
                 "5": {
-                  "text": "×",
-                  "color": "red",
+                  "text": "❌",
                   "index": 5
                 },
                 "6": {
-                  "text": "○",
-                  "color": "gray",
+                  "text": "⚪",
                   "index": 6
                 }
               }
             }
-          ]
+          ],
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "transparent"
+          }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^control-plane(-worker)?($| )"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "rgba(255, 153, 51, 0.18)"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^fred-agents(-worker)?($| )"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "rgba(255, 0, 255, 0.18)"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^knowledge-flow($| )"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "rgba(0, 204, 255, 0.18)"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^knowledge-flow-worker($| )"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "rgba(26, 140, 255, 0.18)"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^frontend($| )"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "rgba(51, 204, 51, 0.18)"
+                }
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "reduceOptions": {
@@ -224,7 +297,7 @@
         "orientation": "auto",
         "textMode": "value_and_name",
         "wideLayout": false,
-        "colorMode": "value",
+        "colorMode": "background_solid",
         "graphMode": "none",
         "justifyMode": "center",
         "text": {

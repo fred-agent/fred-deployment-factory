@@ -478,8 +478,9 @@ Open the printed Grafana link to preselect that checkout and refresh every five
 seconds. The **Worktree** selector also lets you switch checkouts within the
 same dashboard. **Service** and **Severity** filter the log panel.
 
-The service tiles arrange themselves across the available width. Their
-indicators use task lifecycle reports and readiness probes from `wtf`.
+The service tiles arrange themselves across the available width and use the same
+colors as the service names in the logs. Their status markers use task lifecycle
+reports and readiness probes from `wtf`.
 A green dot means the service is ready or the worker process is running.
 An amber marker indicates startup, a red cross indicates a failure or unhealthy
 service, and a gray ring indicates a stopped or offline service. A service is
