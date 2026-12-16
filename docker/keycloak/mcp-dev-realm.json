@@ -1,0 +1,75 @@
+{
+  "realm": "mcp-dev",
+  "displayName": "MCP OAuth development",
+  "enabled": true,
+  "sslRequired": "none",
+  "accessTokenLifespan": 60,
+  "scopeMappings": [{"clientScope": "offline_access", "roles": ["offline_access"]}],
+  "clientScopes": [
+    {
+      "name": "basic",
+      "protocol": "openid-connect",
+      "attributes": {"include.in.token.scope": "false"},
+      "protocolMappers": [
+        {
+          "name": "sub",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-sub-mapper",
+          "config": {"access.token.claim": "true"}
+        }
+      ]
+    },
+    {
+      "name": "read",
+      "description": "Call OAuth Ping",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "true",
+        "consent.screen.text": "Call OAuth Ping"
+      }
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "fred-mcp-dev",
+      "name": "OAuth Ping",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "consentRequired": true,
+      "redirectUris": ["http://localhost:5173/fred/agents/v2/agents/mcp-oauth/callback"],
+      "defaultClientScopes": ["basic"],
+      "optionalClientScopes": ["read", "offline_access"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "protocolMappers": [
+        {
+          "name": "OAuth Ping audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "http://localhost:8446/mcp",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "admin",
+      "enabled": true,
+      "firstName": "OAuth",
+      "lastName": "Ping",
+      "email": "admin@example.test",
+      "emailVerified": true,
+      "realmRoles": ["offline_access"],
+      "credentials": [{"type": "password", "value": "Azerty123_", "temporary": false}]
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+services:
+  mock-mcp-oauth:
+    build: ./mock-mcp-oauth
+    ports:
+      - "127.0.0.1:8445:8445"
+    environment:
+      MOCK_MCP_OAUTH_CALLBACK_URL: ${MOCK_MCP_OAUTH_CALLBACK_URL:-http://localhost:5173/fred/agents/v2/agents/mcp-oauth/callback}
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - >
+          import urllib.request;
+          urllib.request.urlopen(
+          "http://localhost:8445/.well-known/oauth-authorization-server",
+          timeout=2).close()
+      interval: 3s
+      timeout: 3s
+      retries: 15
+
+  mock-mcp-oauth-keycloak:
+    profiles: [keycloak]
+    build: ./mock-mcp-oauth
+    ports:
+      - "127.0.0.1:8446:8445"
+    environment:
+      MCP_PING_BASE_URL: http://localhost:8446
+      MCP_PING_KEYCLOAK_ISSUER: http://localhost:8080/realms/mcp-dev
+      MCP_PING_JWKS_URL: http://app-keycloak:8080/realms/mcp-dev/protocol/openid-connect/certs
+    networks: [keycloak]
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import urllib.request;
+          urllib.request.urlopen(
+          "http://localhost:8445/.well-known/oauth-protected-resource/mcp",
+          timeout=2).close()
+      interval: 3s
+      timeout: 3s
+      retries: 15
+
+networks:
+  keycloak:
+    external: true
+    name: fred-shared-network

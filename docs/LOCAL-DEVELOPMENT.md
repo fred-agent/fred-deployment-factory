@@ -58,6 +58,88 @@ First login: register, paste the bootstrap token printed by `docker-prepare`,
 then accept the terms. Continue with Fred's
 [first start](https://github.com/ThalesGroup/fred/blob/weaver/deploy/k3d/README.md#first-start).
 
+### Mock MCP OAuth
+
+Start the mock from the deployment factory.
+
+```bash
+make mock-mcp-oauth-up
+```
+
+In the Swift checkout, enable **OAuth Ping** in
+`apps/fred-agents/config/mcp_catalog_external.yaml`. Run
+`make setup-mcp-oauth-key` to set the encryption key in the local Fred Agents
+`.env`, then start Fred with its usual `make run`.
+If the backends are already running, restart Fred Agents with `make run` in
+`apps/fred-agents` to reload the catalog and start the frontend with `make run`
+in `apps/frontend`.
+
+Open [the local chat](http://localhost:5173), select **OAuth Ping** for a test
+agent and connect from the puzzle menu. Enter the demo credentials shown on the
+ping-pong sign-in page and submit the form to authorize Fred. The mock listens at
+`http://localhost:8445/mcp` and sends the browser back to
+`http://localhost:5173/fred/agents/v2/agents/mcp-oauth/callback`. To use another
+local frontend origin, set `MOCK_MCP_OAUTH_CALLBACK_URL` when starting the mock
+and match `mcp_oauth.public_runtime_url` in Fred Agents.
+
+Call `oauth_ping` to verify the connection. The mock issues access tokens that
+expire after 60 seconds. Stop the mock with
+`make mock-mcp-oauth-down`.
+
+### OAuth Ping with Keycloak
+
+With the Compose Keycloak running, run `make mock-mcp-oauth-keycloak-up`.
+This provisions the `mcp-dev` realm and starts the resource server on
+`http://localhost:8446/mcp`. In the Swift checkout, run
+`make setup-mcp-oauth-key` before starting Fred Agents and use the local
+`oauth-ping-keycloak` catalog entry. To use the standalone
+[Keycloak catalog](../docker/mock-mcp-oauth/keycloak-catalog.yaml), set
+`FRED_MCP_EXTERNAL_CATALOG_FILE` to its absolute path when starting Fred Agents.
+The callback uses the usual `http://localhost:5173` frontend.
+
+Attach the Keycloak entry to a test agent, then connect it from the external
+tool connections menu in the chat.
+On Keycloak, sign in as `admin` with demo password `Azerty123_`, then grant
+access. The realm issues access tokens for the MCP resource with a 60-second
+lifetime. `make mock-mcp-oauth-keycloak-down` stops the resource server and
+keeps the realm.
+
+To test SSO reuse, first sign in to the [mcp-dev account console](http://localhost:8080/realms/mcp-dev/account/). The first request for `offline_access` only creates an offline session when there is no existing browser session. [Keycloak upgrade guide](https://www.keycloak.org/docs/latest/upgrading/index.html).
+
+### OAuth Ping on k3d
+
+After `make k3d-up`, use Swift from an OAuth-capable checkout. The OAuth setup
+uses `jq` and your host CA bundle. If the bundle lives outside the default
+system paths, pass `K3D_CA_BUNDLE=/path/to/ca-bundle.crt` to the setup command.
+
+```bash
+make k3d-mock-mcp-oauth-up
+make k3d-app FRED=swift APP=fred DIR=../fred VALUES=k3d-apps/fred/mcp-oauth-swift.yaml
+make k3d-mock-mcp-oauth-forward
+```
+
+The optional release provisions the same demo realm and publishes its endpoints
+and the MCP resource at `https://app-keycloak:8447`. Traefik terminates TLS.
+Use the standard `/etc/hosts` entry for `app-keycloak` and keep the port forward
+running while using the browser. The release creates an installation-specific CA
+and mounts it alongside the system trust bundle in Fred Agents. Export the CA
+for the test browser:
+
+```bash
+mkdir -p .cache/k3d-apps/mcp-oauth
+kubectl --context k3d-fred -n fred-infra get secret mcp-oauth-dev-tls \
+  -o jsonpath='{.data.ca\.crt}' | base64 -d > .cache/k3d-apps/mcp-oauth/ca.crt
+```
+
+Import the CA into your test browser's trust store, then open
+<http://localhost:8088>. The loopback frontend origin allows the local HTTP
+callback. Attach OAuth Ping to a test agent and connect it with the same
+demo credentials as on Compose.
+
+Redeploy Swift with its regular values before running
+`make k3d-mock-mcp-oauth-down`. The realm and the TLS and encryption keys
+are kept for subsequent tests.
+
 ## Docker Compose: Weaver (default) or Swift on the host
 
 The Compose services and k3d publish the same host ports: stop one before starting the

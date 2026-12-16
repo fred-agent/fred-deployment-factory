@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in | OAuth Ping</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, sans-serif;
+      color: #172f28;
+      background: #f3efe6;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+    }
+
+    main {
+      width: min(100%, 430px);
+      border: 1px solid #d5dad0;
+      border-radius: 20px;
+      background: #fffefa;
+      box-shadow: 0 16px 40px #17382c22;
+      overflow: hidden;
+    }
+
+    header {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) clamp(68px, 23vw, 110px);
+      align-items: center;
+      gap: 12px;
+      padding: 24px;
+      background: #153f36;
+      color: #fffefa;
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: 1.65rem;
+      font-weight: 750;
+    }
+
+    header p {
+      max-width: 24ch;
+      margin: 0;
+      color: #dcebe1;
+      font-size: .9rem;
+      line-height: 1.5;
+    }
+
+    .table {
+      position: relative;
+      height: 70px;
+      border: 1px solid #d6ebdf;
+      border-radius: 5px;
+      background: #24654f;
+      transform: rotate(-12deg);
+    }
+
+    .table::before,
+    .table::after {
+      position: absolute;
+      content: "";
+      background: #d6ebdf;
+    }
+
+    .table::before {
+      inset: -4px 50% -4px auto;
+      width: 2px;
+    }
+
+    .table::after {
+      inset: 50% 0 auto;
+      height: 1px;
+      opacity: .7;
+    }
+
+    .paddle,
+    .ball {
+      position: absolute;
+      z-index: 1;
+    }
+
+    .paddle {
+      left: 18%;
+      top: 21%;
+      width: 23px;
+      height: 24px;
+      border-radius: 50%;
+      background: #fd935f;
+      transform: rotate(20deg);
+    }
+
+    .paddle::after {
+      position: absolute;
+      top: 20px;
+      left: 8px;
+      width: 7px;
+      height: 14px;
+      border-radius: 2px;
+      background: #f8cc9f;
+      content: "";
+    }
+
+    .ball {
+      top: 34%;
+      right: 18%;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #fff4d8;
+    }
+
+    .content {
+      padding: 24px;
+    }
+
+    form {
+      display: grid;
+      gap: 17px;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 5px;
+      font-size: .9rem;
+      font-weight: 650;
+    }
+
+    input,
+    button {
+      width: 100%;
+      min-height: 43px;
+      border-radius: 8px;
+      font: inherit;
+    }
+
+    input {
+      padding: 9px 11px;
+      border: 1px solid #89998e;
+      background: white;
+      color: #172f28;
+    }
+
+    button {
+      border: 0;
+      padding: 10px 12px;
+      background: #1b5141;
+      color: white;
+      font-weight: 680;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #24654f;
+    }
+
+    :is(input, button):focus-visible {
+      outline: 3px solid #3e816b;
+      outline-offset: 3px;
+    }
+
+    .hint {
+      display: block;
+      margin-top: 5px;
+      color: #415a4f;
+      font-size: .82rem;
+    }
+
+    code {
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: #e9f1e9;
+      color: #213f35;
+    }
+
+    .feedback {
+      margin: 0 0 14px;
+      padding: 10px 12px;
+      border: 1px solid #e8ab9d;
+      border-radius: 8px;
+      background: #fff0eb;
+      color: #852d21;
+      font-size: .9rem;
+    }
+
+    [hidden] {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <h1>OAuth Ping</h1>
+        <p>Sign in to authorize this MCP connection in Fred.</p>
+      </div>
+      <div class="table" aria-hidden="true">
+        <span class="paddle"></span>
+        <span class="ball"></span>
+      </div>
+    </header>
+    <div class="content">
+      <p class="feedback" role="alert" $error_hidden>$error</p>
+      <form method="post" action="/login" autocomplete="off" $form_hidden>
+        <input type="hidden" name="request_id" value="$request_id">
+        <div>
+          <label for="username">Username</label>
+          <input id="username" name="username" type="text" aria-describedby="demo-username" required>
+          <small class="hint" id="demo-username">Demo username <code>$username</code></small>
+        </div>
+        <div>
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password" aria-describedby="demo-password" required>
+          <small class="hint" id="demo-password">Demo password <code>$password</code></small>
+        </div>
+        <button type="submit">Sign in and authorize</button>
+      </form>
+    </div>
+  </main>
+</body>
+</html>

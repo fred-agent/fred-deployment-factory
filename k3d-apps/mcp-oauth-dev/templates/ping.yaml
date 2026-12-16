@@ -1,0 +1,47 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcp-oauth-dev
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mcp-oauth-dev
+  template:
+    metadata:
+      labels:
+        app: mcp-oauth-dev
+    spec:
+      containers:
+        - name: oauth-ping
+          image: {{ .Values.image | quote }}
+          imagePullPolicy: Never
+          env:
+            - name: MCP_PING_BASE_URL
+              value: https://app-keycloak:8447
+            - name: MCP_PING_KEYCLOAK_ISSUER
+              value: https://app-keycloak:8447/realms/mcp-dev
+            - name: MCP_PING_JWKS_URL
+              value: http://keycloak:8080/realms/mcp-dev/protocol/openid-connect/certs
+          ports:
+            - name: http
+              containerPort: 8445
+          readinessProbe:
+            httpGet:
+              path: /.well-known/oauth-protected-resource/mcp
+              port: http
+          resources:
+            requests:
+              cpu: 20m
+              memory: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mcp-oauth-dev
+spec:
+  selector:
+    app: mcp-oauth-dev
+  ports:
+    - port: 8445
+      targetPort: http

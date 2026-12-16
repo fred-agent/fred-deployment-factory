@@ -166,6 +166,17 @@ k3d-wipe: ## DELETE cluster fred and ALL its data; checkouts remain untouched
 	rm -rf .cache/k3d-apps
 
 ##@ k3d applications (separate from infrastructure)
+
+.PHONY: k3d-mock-mcp-oauth-up k3d-mock-mcp-oauth-forward k3d-mock-mcp-oauth-down
+k3d-mock-mcp-oauth-up: ## Provision the dev realm and deploy OAuth Ping in k3d
+	bash bin/k3d-mcp-oauth-up k3d-fred "$(K3D_CA_BUNDLE)"
+
+k3d-mock-mcp-oauth-forward: ## Forward the k3d OAuth ingress on port 8447
+	$(K3D_KUBECTL) -n kube-system port-forward service/mcp-oauth-dev-ingress 8447:8447 --address 127.0.0.1
+
+k3d-mock-mcp-oauth-down: ## Remove the k3d test deployment and keep the realm and keys
+	helm uninstall mcp-oauth-dev --kube-context k3d-fred --namespace fred-infra --ignore-not-found
+
 k3d-app: ## Deploy: FRED=swift|weaver APP=fred [DIR=... | RELEASE=...]; standalone: FRED=bench DIR=...
 	@bin/k3d-app sync
 
@@ -257,6 +268,23 @@ mock-oidc-up: ## Start the opt-in local generic OIDC test provider
 
 mock-oidc-down: ## Stop the local generic OIDC test provider
 	docker compose -f docker/docker-compose-mock-oidc.yml -p mock-oidc down
+
+MOCK_MCP_OAUTH_COMPOSE := docker compose -f docker/docker-compose-mock-mcp-oauth.yml -p mock-mcp-oauth
+
+.PHONY: mock-mcp-oauth-up mock-mcp-oauth-down
+mock-mcp-oauth-up: ## Start the opt-in local MCP OAuth test server
+	$(MOCK_MCP_OAUTH_COMPOSE) up --build -d --wait mock-mcp-oauth
+
+mock-mcp-oauth-down: ## Stop the local MCP OAuth test server
+	$(MOCK_MCP_OAUTH_COMPOSE) rm --stop --force mock-mcp-oauth
+
+.PHONY: mock-mcp-oauth-keycloak-up mock-mcp-oauth-keycloak-down
+mock-mcp-oauth-keycloak-up: ## Provision the dev realm and start OAuth Ping with Keycloak
+	docker exec -i app-keycloak bash -c "$$(cat docker/keycloak/provision-mcp-dev.sh)" < docker/keycloak/mcp-dev-realm.json
+	$(MOCK_MCP_OAUTH_COMPOSE) up --build -d --wait mock-mcp-oauth-keycloak
+
+mock-mcp-oauth-keycloak-down: ## Stop OAuth Ping with Keycloak and keep the dev realm
+	$(MOCK_MCP_OAUTH_COMPOSE) rm --stop --force mock-mcp-oauth-keycloak
 
 keycloak-generic-oidc: ## Opt in to generic OIDC token claims on the local Keycloak realm
 	$(DOCKER_KEYCLOAK_HELPER_ENV) STRICT="$(STRICT)" bash docker/keycloak/generic-oidc-profile.sh apply

@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+context=${1:?k3d context required}
+system_ca=${2:?system CA bundle required}
+[[ "$context" == k3d-* ]] || { echo 'A local k3d context is required.' >&2; exit 1; }
+cluster=${context#k3d-}
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
+
+kubectl --context "$context" -n fred-infra rollout status deployment/keycloak --timeout=90s
+jq --arg origin https://app-keycloak:8447 \
+   --arg callback http://localhost:8088/fred/agents/v2/agents/mcp-oauth/callback '
+  .attributes.frontendUrl = $origin
+  | .clients[].redirectUris = [$callback]
+  | (.clients[].protocolMappers[] | select(.protocolMapper == "oidc-audience-mapper")
+      | .config["included.custom.audience"]) = ($origin + "/mcp")
+' docker/keycloak/mcp-dev-realm.json | kubectl --context "$context" -n fred-infra \
+  exec -i deployment/keycloak -- bash -c "$(cat docker/keycloak/provision-mcp-dev.sh)"
+
+image_id=$(docker build --quiet docker/mock-mcp-oauth)
+image="fred-mock-mcp-oauth:k3d-${image_id:7:12}"
+docker tag "$image_id" "$image"
+k3d image import "$image" --cluster "$cluster"
+helm upgrade --install mcp-oauth-dev k3d-apps/mcp-oauth-dev \
+  --kube-context "$context" --namespace fred-infra --wait --timeout 120s \
+  --set-string image="$image" --set-file systemCaBundle="$system_ca"
