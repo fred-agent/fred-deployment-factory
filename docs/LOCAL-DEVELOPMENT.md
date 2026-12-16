@@ -60,39 +60,39 @@ then accept the terms. Continue with Fred's
 
 ### Mock MCP OAuth
 
-Run `make mock-mcp-oauth-up` to start the loopback HTTPS MCP server with one
-`oauth_ping` tool. In Swift's `configuration_prod.yaml`, set `enabled: true`
-for **OAuth Ping** under `mcp_catalog_external.servers`. Source the generated
-environment before starting the Swift agent runtime:
+Start the Swift infrastructure and prepare the Fred checkout for local
+development. In Fred Agents' `configuration_prod.yaml`, set `enabled: true`
+for **OAuth Ping** under `mcp_catalog_external.servers`. Run the following
+commands from the deployment factory, using separate terminals for the
+long-running commands. `FRED_CHECKOUT` defaults to `../fred`.
 
 ```bash
-source docker/.mock-mcp-oauth/fred.env
-make -C /path/to/fred/apps/fred-agents run-prod
+make mock-mcp-oauth-up
+make mock-mcp-oauth-run-agents FRED_CHECKOUT=/path/to/fred
+make mock-mcp-oauth-run-frontend FRED_CHECKOUT=/path/to/fred
 ```
 
-The environment supplies the runtime trust bundle and Fernet key. With the
-Swift frontend dependencies installed, start its HTTPS frontend in a new shell
-from the deployment factory:
+The Fred Agents target passes the generated CA bundle through `SSL_CERT_FILE`.
+The runtime reads `FRED_MCP_OAUTH_ENCRYPTION_KEY` from its usual environment.
+For a fresh local setup, use the generated `docker/.mock-mcp-oauth/fernet.key`
+as the value of that variable in Fred Agents' `.env`.
 
-```bash
-factory="$PWD"
-cd /path/to/fred/apps/frontend
-node "$factory/docker/mock-mcp-oauth/serve-fred-https.mjs"
-```
+The frontend target opens [the HTTPS frontend](https://localhost:8443) in a
+dedicated Chrome or Chromium profile pinned to the generated test certificate's
+public key. Set `MOCK_MCP_OAUTH_BROWSER` to an executable path to choose the browser.
 
 Keep the Swift defaults using `http://localhost:8080/realms/app` for the
 local Keycloak realm when testing from HTTPS. Add `https://localhost:8443/*`
 to the local Keycloak browser client's redirect
-URIs and `https://localhost:8443` to its web origins. Trust
-`docker/.mock-mcp-oauth/server.crt` in the test browser. Open
-`https://localhost:8443`. The mock expects the callback at
+URIs and `https://localhost:8443` to its web origins. The mock expects the callback at
 `https://localhost:8443/fred/agents/v2/agents/mcp-oauth/callback`.
 For another HTTPS frontend, set `MOCK_MCP_OAUTH_CALLBACK_URL` when starting
 the mock and match `mcp_oauth.public_runtime_url` in Fred.
 
-Select **OAuth Ping** for a test agent, connect from the plug menu and call
+Select **OAuth Ping** for a test agent, connect from the puzzle menu and call
 `oauth_ping`. The mock grants consent and its access token expires after
-60 seconds. Run `make mock-mcp-oauth-down` to end the recipe.
+60 seconds. Stop Fred Agents and the frontend with Ctrl+C, then run
+`make mock-mcp-oauth-down`.
 
 ## Docker Compose: Weaver (default) or Swift on the host
 

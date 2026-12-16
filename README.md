@@ -192,6 +192,8 @@ Docker runs one line at a time; use k3d to run both side by side.
 
 ```bash
 make mock-mcp-oauth-up
+make mock-mcp-oauth-run-agents     # In the Fred Agents terminal
+make mock-mcp-oauth-run-frontend   # In the frontend terminal
 make mock-mcp-oauth-down
 ```
 
