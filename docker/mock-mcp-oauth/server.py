@@ -12,19 +12,21 @@ from urllib.parse import urlencode
 
 import uvicorn
 from fastmcp import FastMCP
+from fastmcp.server.auth import RemoteAuthProvider
 from fastmcp.server.auth.providers import in_memory
+from fastmcp.server.auth.providers.jwt import JWTVerifier
 from fastmcp.server.auth.redirect_validation import build_client_redirect
 from mcp.server.auth.provider import AuthorizationParams, AuthorizeError
 from mcp.server.auth.settings import ClientRegistrationOptions
 from mcp.shared.auth import OAuthClientInformationFull
-from pydantic import AnyUrl
+from pydantic import AnyHttpUrl, AnyUrl
 from starlette.requests import Request
 from starlette.responses import HTMLResponse, RedirectResponse, Response
 
 ISSUER = "http://localhost:8445/"
 CLIENT_ID = "fred-mock-mcp-oauth"
-DEMO_USERNAME = "oauth-ping"
-DEMO_PASSWORD = "ping-dev"
+DEMO_USERNAME = "admin"
+DEMO_PASSWORD = "Azerty123_"
 LOGIN_LIFETIME = 600
 MAX_PENDING_LOGINS = 128
 LOGIN_HEADERS = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"}
@@ -98,21 +100,7 @@ def login_page(
     )
 
 
-async def main():
-    # Keep the renewal path quick to verify in the browser.
-    in_memory.DEFAULT_ACCESS_TOKEN_EXPIRY_SECONDS = 60
-    provider = MockOAuthProvider()
-    await provider.register_client(
-        OAuthClientInformationFull(
-            client_id=CLIENT_ID,
-            redirect_uris=[AnyUrl(os.environ["MOCK_MCP_OAUTH_CALLBACK_URL"])],
-            token_endpoint_auth_method="none",
-            grant_types=["authorization_code", "refresh_token"],
-            scope="read offline_access",
-        )
-    )
-    mcp = FastMCP("OAuth Ping", auth=provider)
-
+def add_login_route(mcp: FastMCP, provider: MockOAuthProvider) -> None:
     @mcp.custom_route("/login", methods=["GET", "POST"], include_in_schema=False)
     async def login(request: Request) -> Response:
         data = (
@@ -143,6 +131,45 @@ async def main():
             status_code=303,
             headers=LOGIN_HEADERS,
         )
+
+
+async def mock_server() -> FastMCP:
+    # Keep the renewal path quick to verify in the browser.
+    in_memory.DEFAULT_ACCESS_TOKEN_EXPIRY_SECONDS = 60
+    provider = MockOAuthProvider()
+    await provider.register_client(
+        OAuthClientInformationFull(
+            client_id=CLIENT_ID,
+            redirect_uris=[AnyUrl(os.environ["MOCK_MCP_OAUTH_CALLBACK_URL"])],
+            token_endpoint_auth_method="none",
+            grant_types=["authorization_code", "refresh_token"],
+            scope="read offline_access",
+        )
+    )
+    mcp = FastMCP("OAuth Ping", auth=provider)
+    add_login_route(mcp, provider)
+    return mcp
+
+
+def keycloak_server(issuer: str) -> FastMCP:
+    base_url = os.environ["MCP_PING_BASE_URL"].rstrip("/")
+    provider = RemoteAuthProvider(
+        token_verifier=JWTVerifier(
+            jwks_uri=os.environ["MCP_PING_JWKS_URL"],
+            issuer=issuer,
+            audience=f"{base_url}/mcp",
+            required_scopes=["read"],
+        ),
+        authorization_servers=[AnyHttpUrl(issuer)],
+        base_url=base_url,
+        resource_name="OAuth Ping",
+    )
+    return FastMCP("OAuth Ping", auth=provider)
+
+
+async def main() -> None:
+    issuer = os.getenv("MCP_PING_KEYCLOAK_ISSUER")
+    mcp = keycloak_server(issuer) if issuer else await mock_server()
 
     @mcp.tool
     def oauth_ping() -> str:
