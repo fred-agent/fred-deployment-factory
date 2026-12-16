@@ -414,6 +414,8 @@ With the existing Docker foundation running, `make logging-up` starts Loki and A
 and the existing Grafana on http://localhost:3002. It preserves `docker/.env`.
 Open http://localhost:3002/d/fred-local-logs/fred-logs (also the default home dashboard).
 Log lines show the time first, followed by the colored level, service and message.
+Service names match the colors of Fred's prod tasks in `.vscode/tasks.json`,
+using bright ANSI shades in the log panel.
 The time uses the dashboard's time zone and displays hours, minutes, seconds
 and milliseconds. Expanded details keep the original timestamp and record.
 Use the **Service** and **Severity** dropdowns to select one or more values.
