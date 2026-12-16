@@ -18,6 +18,7 @@ services:
     command: run --server.http.listen-addr=0.0.0.0:12345 --storage.path=/var/lib/alloy/data /etc/alloy/config.alloy
     ports:
       - "127.0.0.1:${ALLOY_PORT:-12345}:12345"
+      - "127.0.0.1:${FRED_WORKTREE_LOG_PORT:-12346}:12346"
     volumes:
       - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
       - ${FRED_LOG_DIR:-/tmp/fred-structured-logs}:/var/log/fred:ro

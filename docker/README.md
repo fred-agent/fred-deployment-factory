@@ -413,22 +413,27 @@ Hereunder, these are the information to connect to each service with their _loca
 With the existing Docker foundation running, `make logging-up` starts Loki and Alloy
 and the existing Grafana on http://localhost:3002. It preserves `docker/.env`.
 Open http://localhost:3002/d/fred-local-logs/fred-logs (also the default home dashboard).
-The compact view shows **timestamp · severity · service · message**, with stable
-service colors and Grafana's native severity colors.
+Log lines show the time first, followed by the colored level, service and message.
+Service names match the colors of Fred's prod tasks in `.vscode/tasks.json`,
+using bright ANSI shades in the log panel.
+The time uses the dashboard's time zone and displays hours, minutes, seconds
+and milliseconds. Expanded details keep the original timestamp and record.
 Use the **Service** and **Severity** dropdowns to select one or more values.
 Expand a line for all parsed fields and its original **raw_record**, then use
 the include/exclude buttons to add **Field filters**; clear them to reset the view.
 The dashboard keeps raw records in Loki unchanged and formats only query results.
-Native text lines remain visible when All is selected. Severity appears once, in
-Grafana's native level column beside the timestamp. In expanded details, `severity`
-is the collected severity and the only severity-related field shown. An Extract
-fields panel transformation maps it to Grafana's internal level column, preserving
-native colors without adding another field to log details. Loki still stores
+Native text lines remain visible when All is selected. The displayed level
+uses the collected severity or the level printed in the text, which also appears
+in expanded details.
+The log panel toolbar is hidden because Grafana 12.4 handles the native
+level and its filter together. Use the dashboard's **Severity** dropdown.
+Loki stores
 `detected_level` as structured metadata (`discover_log_levels` defaults to true);
-the query uses it only as a fallback for native text without Fred severity, then
-hides it from the dashboard results. The query also hides redundant `level` fields
-and duplicate `service_extracted`, `service_role_extracted` and
-`severity_extracted` fields created when JSON keys match collected labels.
+the query uses it only as a fallback for text logs without an explicit level, then
+hides it from the dashboard results. The query suppresses Grafana's native
+level badge so the displayed level follows the time. It also hides duplicate
+`service_extracted`, `service_role_extracted` and `severity_extracted` fields
+created when JSON keys match collected labels.
 Original fields remain available in `raw_record`.
 Refresh is manual by default so an expanded log stays open; the refresh menu
 can enable automatic updates.
@@ -465,6 +470,28 @@ Useful queries:
 Docker stack includes logging; the ordinary stop/down/wipe commands handle it too.
 This validates local output and field queries; GKE timestamp/severity promotion
 still requires a canary in Cloud Logging.
+
+### Monitor Fred worktrees
+
+With this logging stack running, use `wtf run --grafana` from a Fred checkout.
+Open the printed Grafana link to preselect that checkout and refresh every five
+seconds. The **Worktree** selector also lets you switch checkouts within the
+same dashboard. **Service** and **Severity** filter the log panel.
+
+The service tiles arrange themselves across the available width and use the same
+colors as the service names in the logs. Their status markers use task lifecycle
+reports and readiness probes from `wtf`.
+A green dot means the service is ready or the worker process is running.
+An amber marker indicates startup, a red cross indicates a failure or unhealthy
+service, and a gray ring indicates a stopped or offline service. A service is
+offline after 30 seconds without status updates and remains visible while the
+worktree has been seen within the last hour.
+
+Alloy receives worktree logs on `127.0.0.1:12346` by default and uses the
+existing Loki datasource. If you change `FRED_WORKTREE_LOG_PORT` in Docker
+Compose, pass the same value to `wtf`. Worktree launches stream from memory
+and keep terminal output available. Loki still retains received output for 72
+hours by default.
 
 ### Switch Fred between terminal and Grafana
 
