@@ -413,23 +413,25 @@ Hereunder, these are the information to connect to each service with their _loca
 With the existing Docker foundation running, `make logging-up` starts Loki and Alloy
 and the existing Grafana on http://localhost:3002. It preserves `docker/.env`.
 Open http://localhost:3002/d/fred-local-logs/fred-logs (also the default home dashboard).
-Log lines show Grafana's native severity, then the time, service and message.
+Log lines show the time first, followed by the colored level, service and message.
 The time uses the dashboard's time zone and displays hours, minutes, seconds
 and milliseconds. Expanded details keep the original timestamp and record.
 Use the **Service** and **Severity** dropdowns to select one or more values.
 Expand a line for all parsed fields and its original **raw_record**, then use
 the include/exclude buttons to add **Field filters**; clear them to reset the view.
 The dashboard keeps raw records in Loki unchanged and formats only query results.
-Native text lines remain visible when All is selected. The native level column
-shows the collected or detected severity. In expanded details, `severity` is
-the collected or detected severity. An Extract
-fields panel transformation maps it to Grafana's internal level column, preserving
-native colors without adding another field to log details. Loki still stores
+Native text lines remain visible when All is selected. The displayed level
+uses the collected severity or the level printed in the text, which also appears
+in expanded details.
+The log panel toolbar is hidden because Grafana 12.4 handles the native
+level and its filter together. Use the dashboard's **Severity** dropdown.
+Loki stores
 `detected_level` as structured metadata (`discover_log_levels` defaults to true);
-the query uses it only as a fallback for native text without Fred severity, then
-hides it from the dashboard results. The query also hides redundant `level` fields
-and duplicate `service_extracted`, `service_role_extracted` and
-`severity_extracted` fields created when JSON keys match collected labels.
+the query uses it only as a fallback for text logs without an explicit level, then
+hides it from the dashboard results. The query suppresses Grafana's native
+level badge so the displayed level follows the time. It also hides duplicate
+`service_extracted`, `service_role_extracted` and `severity_extracted` fields
+created when JSON keys match collected labels.
 Original fields remain available in `raw_record`.
 Refresh is manual by default so an expanded log stays open; the refresh menu
 can enable automatic updates.
@@ -474,7 +476,8 @@ Open the printed Grafana link to preselect that checkout and refresh every five
 seconds. The **Worktree** selector also lets you switch checkouts within the
 same dashboard. **Service** and **Severity** filter the log panel.
 
-The service strip uses task lifecycle reports and readiness probes from `wtf`.
+The service tiles arrange themselves across the available width. Their
+indicators use task lifecycle reports and readiness probes from `wtf`.
 A green dot means the service is ready or the worker process is running.
 An amber marker indicates startup, a red cross indicates a failure or unhealthy
 service, and a gray ring indicates a stopped or offline service. A service is
