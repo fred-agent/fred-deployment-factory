@@ -66,23 +66,24 @@ Start the mock from the deployment factory.
 make mock-mcp-oauth-up
 ```
 
-In the Swift checkout, enable **OAuth Ping** under `mcp_catalog_external.servers`
-in `apps/fred-agents/config/configuration_prod.yaml`. Set
-`FRED_MCP_OAUTH_ENCRYPTION_KEY` in the Fred Agents `.env` using the regular runtime
-configuration. Start Fred with its usual `make run` from the Swift checkout.
+In the Swift checkout, enable **OAuth Ping** in
+`apps/fred-agents/config/mcp_catalog_external.yaml`. Run
+`make setup-mcp-oauth-key` to set the encryption key in the local Fred Agents
+`.env`, then start Fred with its usual `make run`.
 If the backends are already running, restart Fred Agents with `make run` in
 `apps/fred-agents` to reload the catalog and start the frontend with `make run`
 in `apps/frontend`.
 
 Open [the local chat](http://localhost:5173), select **OAuth Ping** for a test
-agent and connect from the puzzle menu. The mock listens at
+agent and connect from the puzzle menu. Enter the demo credentials shown on the
+ping-pong sign-in page and submit the form to authorize Fred. The mock listens at
 `http://localhost:8445/mcp` and sends the browser back to
 `http://localhost:5173/fred/agents/v2/agents/mcp-oauth/callback`. To use another
 local frontend origin, set `MOCK_MCP_OAUTH_CALLBACK_URL` when starting the mock
 and match `mcp_oauth.public_runtime_url` in Fred Agents.
 
-Call `oauth_ping` to verify the connection. The mock grants consent and its
-access token expires after 60 seconds. Stop the mock with
+Call `oauth_ping` to verify the connection. The mock issues access tokens that
+expire after 60 seconds. Stop the mock with
 `make mock-mcp-oauth-down`.
 
 ## Docker Compose: Weaver (default) or Swift on the host
