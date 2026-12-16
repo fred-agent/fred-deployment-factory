@@ -90,13 +90,15 @@ expire after 60 seconds. Stop the mock with
 
 With the Compose Keycloak running, run `make mock-mcp-oauth-keycloak-up`.
 This provisions the `mcp-dev` realm and starts the resource server on
-`http://localhost:8446/mcp`. Use the
-[Keycloak catalog](../docker/mock-mcp-oauth/keycloak-catalog.yaml) in the Swift
-runtime. Set `FRED_MCP_EXTERNAL_CATALOG_FILE` to its absolute path for this run,
-or replace the `oauth-ping` entry in your local external catalog. The callback
-uses the usual `http://localhost:5173` frontend.
+`http://localhost:8446/mcp`. In the Swift checkout, run
+`make setup-mcp-oauth-key` before starting Fred Agents and use the local
+`oauth-ping-keycloak` catalog entry. To use the standalone
+[Keycloak catalog](../docker/mock-mcp-oauth/keycloak-catalog.yaml), set
+`FRED_MCP_EXTERNAL_CATALOG_FILE` to its absolute path when starting Fred Agents.
+The callback uses the usual `http://localhost:5173` frontend.
 
-Open the external tool connections menu in the chat and connect OAuth Ping.
+Attach the Keycloak entry to a test agent, then connect it from the external
+tool connections menu in the chat.
 On Keycloak, sign in as `admin` with demo password `Azerty123_`, then grant
 access. The realm issues access tokens for the MCP resource with a 60-second
 lifetime. `make mock-mcp-oauth-keycloak-down` stops the resource server and
@@ -106,7 +108,9 @@ To test SSO reuse, first sign in to the [mcp-dev account console](http://localho
 
 ### OAuth Ping on k3d
 
-After `make k3d-up`, use Swift from an OAuth-capable checkout:
+After `make k3d-up`, use Swift from an OAuth-capable checkout. The OAuth setup
+uses `jq` and your host CA bundle. If the bundle lives outside the default
+system paths, pass `K3D_CA_BUNDLE=/path/to/ca-bundle.crt` to the setup command.
 
 ```bash
 make k3d-mock-mcp-oauth-up
@@ -129,7 +133,8 @@ kubectl --context k3d-fred -n fred-infra get secret mcp-oauth-dev-tls \
 
 Import the CA into your test browser's trust store, then open
 <http://localhost:8088>. The loopback frontend origin allows the local HTTP
-callback. Connect OAuth Ping with the same demo credentials as on Compose.
+callback. Attach OAuth Ping to a test agent and connect it with the same
+demo credentials as on Compose.
 
 Redeploy Swift with its regular values before running
 `make k3d-mock-mcp-oauth-down`. The realm and the TLS and encryption keys
