@@ -602,6 +602,13 @@ The Fred PR #2863 local ZITADEL walkthrough was declared successful by the devel
 
 ## Weaver analytics history over HTTPS (k3d)
 
+> **Obsolete reader.** Since Fred #3959 Control Plane computes analytics from its own
+> PostgreSQL data and no longer reads OpenSearch: `storage.history`, the
+> `fred-analytics-reader` identity and Secret, and Control Plane's OpenSearch CA mount
+> were removed. Below, only the OpenSearch server HTTPS procedure still applies; it
+> awaits revision. An existing cluster keeps the former reader Secret and OpenSearch
+> user (`helm.sh/resource-policy: keep`); delete them manually if wanted.
+
 Configuration and migration procedure; authenticated UI acceptance is still required. The existing
 `POST /control-plane/v1/analytics/query` reader uses `storage.history`, the
 `fred-analytics-reader` Secret and `https://opensearch:9200/weaver-kpi`. Its OpenSearch

@@ -259,32 +259,7 @@ spec:
               REVOKE ALL ON DATABASE {{ .database }} FROM PUBLIC;
               {{- end }}
               SQL
-{{- $identities := deepCopy .Values.opensearch.identities }}
-{{- range $name, $identity := $identities }}
-{{- if and $identity.requireHttpTls (not $.Values.opensearch.httpTls.existingSecret) }}
-{{- $_ := unset $identities $name }}
-{{- else }}
-{{- with $identity.credentialsSecret }}
-{{- $namespace := include "fred-stack.lineNamespace" .line }}
-{{- $current := (lookup "v1" "Secret" $namespace .name).data | default dict }}
-{{- $password := index $current .key | default "" | b64dec | default (printf "Aa1!%s" (randAlphaNum 44)) }}
-{{- $_ := set $identity "password" $password }}
----
-apiVersion: v1
-kind: Secret
-metadata:
-  name: {{ .name }}
-  namespace: {{ $namespace }}
-  labels:
-    {{- include "fred-stack.labels" $ | nindent 4 }}
-  annotations:
-    helm.sh/resource-policy: keep
-type: Opaque
-stringData:
-  {{ .key }}: {{ $password | quote }}
-{{- end }}
-{{- end }}
-{{- end }}
+{{- $identities := .Values.opensearch.identities }}
 ---
 apiVersion: v1
 kind: Secret

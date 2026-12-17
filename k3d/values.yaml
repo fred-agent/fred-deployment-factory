@@ -213,15 +213,6 @@ opensearch:
   # Each organization's corpus is its own index, `document-vectors-<organization_id>`,
   # created by the ingestion worker at the organization's first indexing.
   identities:
-    fred-analytics-reader:
-      requireHttpTls: true
-      # Generated once and reused with Helm lookup, as for the line bootstrap token.
-      credentialsSecret: {line: weaver, name: fred-analytics-reader, key: password}
-      role:
-        cluster_permissions: []
-        index_permissions:
-          - index_patterns: [weaver-kpi]
-            allowed_actions: ["indices:data/read/search*", "indices:admin/mappings/get"]
     fred-kf-ingestion:
       password: *opensearch-ingestion
       role:
