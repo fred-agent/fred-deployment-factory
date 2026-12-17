@@ -51,19 +51,45 @@ services:
       - -ec
     command:
       - |
-        echo "[seaweedfs-post-install] listing buckets..."
-        shell_output="$$(echo 's3.bucket.list' | weed shell -master=app-seaweedfs:9333 -filer=app-seaweedfs:8888 2>&1)"
-        if [ -n "$$shell_output" ]; then
-          printf '%s\n' "$$shell_output"
-        fi
+        # weed shell can print a command error and still exit 0.
+        weed_shell() {
+          output="$$(printf '%s\n' "$$1" | timeout 10 weed shell -master=app-seaweedfs:9333 -filer=app-seaweedfs:8888 2>&1)" || {
+            printf '%s\n' "$$output" >&2
+            return 1
+          }
+          if printf '%s\n' "$$output" | grep -q '^error:'; then
+            printf '%s\n' "$$output" >&2
+            return 1
+          fi
+          printf '%s\n' "$$output"
+        }
+
+        # Master health alone does not mean the filer's gRPC API is ready.
+        echo "[seaweedfs-post-install] waiting for bucket access..."
+        attempt=0
+        until shell_output="$$(weed_shell s3.bucket.list 2>&1)"; do
+          attempt=$$((attempt + 1))
+          if [ "$$attempt" -ge 30 ]; then
+            printf '[seaweedfs-post-install] bucket access did not become ready: %s\n' "$$shell_output" >&2
+            exit 1
+          fi
+          sleep 2
+        done
 
         # app-content-documents: Fred Weaver's documents, without versioning or lifecycle.
         for bucket in langfuse app-content-documents; do
-          if printf '%s\n' "$$shell_output" | grep -Fxq "$$bucket"; then
+          if printf '%s\n' "$$shell_output" | grep -Eq "^[[:space:]]*$$bucket([[:space:]]|$$)"; then
             echo "[seaweedfs-post-install] bucket $$bucket already exists"
           else
             echo "[seaweedfs-post-install] creating bucket $$bucket"
-            echo "s3.bucket.create -name $$bucket" | weed shell -master=app-seaweedfs:9333 -filer=app-seaweedfs:8888
+            weed_shell "s3.bucket.create -name $$bucket"
+          fi
+        done
+        shell_output="$$(weed_shell s3.bucket.list)"
+        for bucket in langfuse app-content-documents; do
+          if ! printf '%s\n' "$$shell_output" | grep -Eq "^[[:space:]]*$$bucket([[:space:]]|$$)"; then
+            echo "[seaweedfs-post-install] required bucket $$bucket is missing" >&2
+            exit 1
           fi
         done
         echo "[seaweedfs-post-install] bucket initialization finished"

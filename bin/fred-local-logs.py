@@ -90,9 +90,7 @@ def main() -> int:
     parser.add_argument("--checkout", type=Path, required=True)
     parser.add_argument("--mode", choices=("json", "text"), default="json")
     parser.add_argument("--component", choices=[item[0] for item in COMPONENTS])
-    parser.add_argument(
-        "--log-dir", type=Path, default=Path("/tmp/fred-structured-logs")
-    )
+    parser.add_argument("--log-dir", type=Path, required=True)
     parser.add_argument("--stop", action="store_true")
     args = parser.parse_args()
     checkout = args.checkout.resolve()

@@ -22,7 +22,13 @@ services:
       - "127.0.0.1:${ALLOY_PORT:-12345}:12345"
     volumes:
       - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
-      - ${FRED_LOG_DIR:-/tmp/fred-structured-logs}:/var/log/fred:ro
+      # make logging-up creates it owned by the developer; Docker must never create it as root.
+      - type: bind
+        source: ${FRED_LOG_DIR:?run through make logging-up}
+        target: /var/log/fred
+        read_only: true
+        bind:
+          create_host_path: false
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - vol-alloy-data:/var/lib/alloy/data
     networks:

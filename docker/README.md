@@ -250,8 +250,10 @@ platform administrator imports it from **Provisioning** in the Fred UI.
 docker compose -f docker/docker-compose-seaweedfs.yml -p seaweedfs up -d
 ```
 
-The SeaweedFS post-install job pre-creates the buckets `langfuse` and
-`app-content-documents` (Fred Weaver's documents).
+The SeaweedFS post-install job waits for bucket access with bounded retries, then
+pre-creates `langfuse` and `app-content-documents` (Fred Weaver's documents).
+It fails on shell command errors or missing buckets; `docker-up` succeeds only
+after both buckets have been verified.
 
 - OpenSearch
 ```
@@ -520,11 +522,13 @@ controls; `GRAFANA_IMAGE` overrides the image. For free-form queries, open **Exp
 select the **Fred Logs** datasource and use `{environment="dev"} | json`.
 
 Select `app.log_format: json` in local Fred API/worker configuration, and capture
-stdout/stderr to one `*.log` file per process under `/tmp/fred-structured-logs`.
-The launcher restricts this directory to its owner (0700) and captured logs to
-0600; Alloy reads the mounted directory as container root.
-Override that directory with `FRED_LOG_DIR=/absolute/path make logging-up`.
-The directory must be readable by the collector. Docker applications opt in with
+stdout/stderr to one `*.log` file per process under `~/.local/state/fred/structured-logs`.
+`make logging-up` creates it before Alloy starts, restricted to its owner (0700,
+logs 0600); Alloy reads the mounted directory as container root. It is outside
+`/tmp` because Docker restarts Alloy after a reboot, and Compose refuses to create
+a missing bind source instead of creating it as root.
+Override that directory with `FRED_LOG_DIR=/absolute/path make logging-up`, with
+the same value for `fred-json`/`fred-stop`. Docker applications opt in with
 the container label `fred.logs=true`; unrelated dependency logs are not collected.
 The Docker socket grants the collector Docker API access even when mounted read-only.
 
@@ -563,7 +567,7 @@ Control Plane (8222), Knowledge Flow API (8111) and worker, Fred Agents API (800
 and capability worker, frontend (<http://localhost:5173>). The only difference is
 `app.log_format`, set in a temporary copy of each configuration; tracked
 configurations and `.env` files are untouched. JSON mode appends one log file per
-component to `FRED_LOG_DIR` (default `/tmp/fred-structured-logs`), the directory
+component to `FRED_LOG_DIR` (default `~/.local/state/fred/structured-logs`), the directory
 Alloy reads; text mode prints to the terminal.
 
 Logs: <http://localhost:3002/d/fred-local-logs/fred-logs> (user `admin`, the local

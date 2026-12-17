@@ -160,6 +160,94 @@ with open(os.environ["CALLS"], "a") as output:
         self.assertEqual(env["LANGFUSE_S3_BATCH_EXPORT_EXTERNAL_ENDPOINT"], "http://localhost:8333")
         self.assertIn("@app-postgres:5432/langfuse", env["DATABASE_URL"])
 
+    def run_seaweed_job(self, directory, variant="weaver", **overrides):
+        weed = directory / "weed"
+        weed.write_text('''#!/usr/bin/env python3
+import json, os, sys
+from pathlib import Path
+path = Path(os.environ["STATE"])
+state = json.loads(path.read_text()) if path.exists() else {"lists": 0, "created": [], "buckets": []}
+command = sys.stdin.read().strip()
+code = 0
+if command == "s3.bucket.list":
+    state["lists"] += 1
+    if state["lists"] <= int(os.environ.get("NOT_READY", "0")):
+        print("error: filer connection refused", file=sys.stderr)
+    elif os.environ.get("LIST_EXIT"):
+        code = 1
+    elif state["created"] and os.environ.get("VERIFY_ERROR"):
+        print("error: bucket listing failed", file=sys.stderr)
+    else:
+        for bucket in state["buckets"]:
+            print(f"  {bucket}\\tsize:0\\tchunk:0")
+else:
+    assert command.startswith("s3.bucket.create -name "), command
+    bucket = command.split()[-1]
+    state["created"].append(bucket)
+    if os.environ.get("CREATE_ERROR"):
+        print("error: bucket creation failed", file=sys.stderr)
+    elif not os.environ.get("DROP_CREATE"):
+        state["buckets"].append(bucket)
+path.write_text(json.dumps(state))
+sys.exit(code)
+''')
+        weed.chmod(0o755)
+        sleep = directory / "sleep"
+        sleep.write_text("#!/bin/sh\nexit 0\n")
+        sleep.chmod(0o755)
+        job = self.configs[variant]["seaweedfs"]["services"]["seaweedfs-post-install-job"]
+        result = subprocess.run(
+            [*job["entrypoint"], *(c.replace("$$", "$") for c in job["command"])],
+            env={**os.environ, **job["environment"],
+                 "PATH": f"{directory}:{os.environ['PATH']}", "STATE": str(directory / "state.json"),
+                 **overrides},
+            capture_output=True, text=True, timeout=15,
+        )
+        return result, json.loads((directory / "state.json").read_text())
+
+    def test_seaweed_waits_for_filer_and_replays_without_recreating_buckets(self):
+        for variant in ("swift", "weaver"):
+            with self.subTest(variant=variant), tempfile.TemporaryDirectory() as tmp:
+                directory = Path(tmp)
+                result, state = self.run_seaweed_job(directory, variant, NOT_READY="2")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(state["lists"], 4)  # Two failures, readiness, verification.
+                self.assertEqual(state["buckets"], ["langfuse", "app-content-documents"])
+                result, replay = self.run_seaweed_job(directory, variant)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(replay["created"], state["created"])
+
+    def test_seaweed_readiness_failure_is_bounded_even_when_shell_exits_zero(self):
+        for failure in ({"NOT_READY": "100"}, {"LIST_EXIT": "1"}):
+            with self.subTest(failure=failure), tempfile.TemporaryDirectory() as tmp:
+                result, state = self.run_seaweed_job(Path(tmp), **failure)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(state["lists"], 30)
+                self.assertEqual(state["created"], [])
+                self.assertIn("bucket access did not become ready", result.stderr)
+
+    def test_seaweed_checks_exact_bucket_names(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            (directory / "state.json").write_text(json.dumps({
+                "lists": 0, "created": [], "buckets": ["langfuse-old", "app-content-documents-old"],
+            }))
+            result, state = self.run_seaweed_job(directory)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(state["created"], ["langfuse", "app-content-documents"])
+
+    def test_seaweed_does_not_report_success_for_failed_or_missing_buckets(self):
+        for failure, message in (
+            ({"CREATE_ERROR": "1"}, "error: bucket creation failed"),
+            ({"DROP_CREATE": "1"}, "required bucket langfuse is missing"),
+            ({"VERIFY_ERROR": "1"}, "error: bucket listing failed"),
+        ):
+            with self.subTest(failure=failure), tempfile.TemporaryDirectory() as tmp:
+                result, _ = self.run_seaweed_job(Path(tmp), **failure)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(message, result.stderr)
+                self.assertNotIn("bucket initialization finished", result.stdout)
+
     def test_env_setup_creates_once_and_preserves_custom_values(self):
         with tempfile.TemporaryDirectory(prefix="compose env ") as tmp:
             path = Path(tmp) / ".env"
