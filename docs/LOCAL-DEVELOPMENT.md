@@ -602,6 +602,13 @@ The Fred PR #2863 local ZITADEL walkthrough was declared successful by the devel
 
 ## Weaver analytics history over HTTPS (k3d)
 
+> **Obsolete reader.** Since Fred #3959 Control Plane computes analytics from its own
+> PostgreSQL data and no longer reads OpenSearch: `storage.history`, the
+> `fred-analytics-reader` identity and Secret, and Control Plane's OpenSearch CA mount
+> were removed. Below, only the OpenSearch server HTTPS procedure still applies; it
+> awaits revision. An existing cluster keeps the former reader Secret and OpenSearch
+> user (`helm.sh/resource-policy: keep`); delete them manually if wanted.
+
 Configuration and migration procedure; authenticated UI acceptance is still required. The existing
 `POST /control-plane/v1/analytics/query` reader uses `storage.history`, the
 `fred-analytics-reader` Secret and `https://opensearch:9200/weaver-kpi`. Its OpenSearch
@@ -631,6 +638,13 @@ references its name; Helm never generates or rotates certificates. Public CA dat
 alone goes into `opensearch-http-ca` ConfigMaps in `fred-infra` and `fred-weaver`.
 OpenSearch probes and the existing HTTP provisioning Jobs use this CA in TLS mode.
 Dashboards, Fluent Bit and existing Python transport policies are outside this lot.
+
+Weaver mounts the public workstation CA bundle from the infrastructure-owned
+`node-ca` ConfigMap, as a directory without `subPath`. `make k3d-up` refreshes this
+snapshot from the system bundle. Replacing the host file (for example during an
+OS certificate update) cannot break new pod mounts. Restart clients after an
+intentional trust change if they cache their TLS roots. The node's own registry
+trust remains separate; no certificate verification is disabled.
 
 Control Plane retains `SSL_CERT_FILE=/etc/fred/node-ca/ca-certificates.crt` and adds
 `SSL_CERT_DIR=/etc/fred/opensearch-ca`. In the pinned Linux dependency chain

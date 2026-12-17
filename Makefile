@@ -337,7 +337,9 @@ grafana-up: prometheus-up
 	$(DOCKER_COMPOSE_BASE)grafana.yml -p $(DOCKER_PROJECT_PREFIX)grafana up -d
 
 FRED_CHECKOUT ?= ../fred
-FRED_LOG_DIR ?= /tmp/fred-structured-logs
+# Outside /tmp: after a reboot Docker restarts Alloy before any make target, and
+# would recreate a cleared bind source as root.
+FRED_LOG_DIR ?= $(HOME)/.local/state/fred/structured-logs
 export FRED_LOG_DIR
 
 fred-json: logging-up ## Run Fred APIs, workers and frontend with JSON logs in Grafana (FRED_CHECKOUT=...)

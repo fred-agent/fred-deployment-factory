@@ -12,10 +12,10 @@ applications:
           - organization: Acme
             sources: [mistral]
             permitted:
-              - {source_id: mistral, upstream_model_id: mistral-small-latest}
-              - {source_id: mistral, upstream_model_id: mistral-medium-latest}
+              - {source_id: mistral, upstream_model_id: mistral-small-2603}
+              - {source_id: mistral, upstream_model_id: mistral-medium-2604}
               - {source_id: mistral, upstream_model_id: mistral-embed}
-            default: {source_id: mistral, upstream_model_id: mistral-small-latest}
+            default: {source_id: mistral, upstream_model_id: mistral-small-2603}
             fallback: null
             embedding: {source_id: mistral, upstream_model_id: mistral-embed}
             reasoning_enabled: []

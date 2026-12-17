@@ -1,5 +1,4 @@
 """Offline regressions; requires helm, openssl and PyYAML. Never contacts Kubernetes."""
-import json
 from pathlib import Path
 import subprocess
 import tempfile
@@ -25,6 +24,21 @@ def render(values):
 
 
 class HistoryManifests(unittest.TestCase):
+    def test_workstation_trust_uses_configmaps_not_host_file_mounts(self):
+        manifests = render({"nodeCaBundle": "PUBLIC-WORKSTATION-CA\n"})
+        for namespace in ("fred-weaver", "fred-swift"):
+            self.assertEqual(manifests["ConfigMap", namespace, "node-ca"]["data"],
+                             {"ca-certificates.crt": "PUBLIC-WORKSTATION-CA\n"})
+        values = yaml.safe_load((ROOT / "k3d-apps/fred/values-weaver.yaml").read_text())
+        for name in ("control-plane-backend", "fred-agents",
+                     "knowledge-flow-backend", "knowledge-flow-worker"):
+            app = values["applications"][name]
+            volume = next(v for v in app["extraVolumes"] if v["name"] == "node-ca")
+            self.assertEqual(volume, {"name": "node-ca", "configMap": {"name": "node-ca"}})
+            mount = next(v for v in app["extraVolumeMounts"] if v["name"] == "node-ca")
+            self.assertEqual(mount, {"name": "node-ca", "mountPath": "/etc/fred/node-ca",
+                                     "readOnly": True})
+
     def test_make_reuses_operator_tls_before_explicit_overrides(self):
         with tempfile.TemporaryDirectory() as directory:
             retained = Path(directory) / "http-tls.values.yaml"
@@ -78,21 +92,7 @@ class HistoryManifests(unittest.TestCase):
             script = job["spec"]["template"]["spec"]["containers"][0]["command"][-1]
             self.assertIn("--cacert /etc/opensearch-ca/ca.crt", script)
             self.assertNotIn("-k ", script)
-        identities = json.loads(manifests[
-            "Secret", "fred-infra", "fred-opensearch-identities"]["stringData"]["identities.json"])
-        reader = identities["fred-analytics-reader"]
-        self.assertEqual(reader["role"], {
-            "cluster_permissions": [], "index_permissions": [{
-                "index_patterns": ["weaver-kpi"],
-                "allowed_actions": ["indices:data/read/search*", "indices:admin/mappings/get"],
-            }],
-        })
-        secret = manifests["Secret", "fred-weaver", "fred-analytics-reader"]
-        # Do not include passwords in assertion output.
-        self.assertTrue(reader["password"] == secret["stringData"]["password"])
-        self.assertEqual(secret["metadata"]["annotations"]["helm.sh/resource-policy"], "keep")
         # Certificate generation is external: two offline renders keep the pod identical.
-        # Live reader-password lookup idempotence needs the separate acceptance check.
         self.assertEqual(deployment, render(values)["Deployment", "fred-infra", "opensearch"])
 
     def test_default_does_not_switch_the_shared_certificate(self):
@@ -101,25 +101,6 @@ class HistoryManifests(unittest.TestCase):
             "spec"]["template"]["spec"]["containers"][0]
         self.assertFalse(any("ssl.http.pem" in arg for arg in server["args"]))
         self.assertNotIn(("ConfigMap", "fred-weaver", "opensearch-http-ca"), manifests)
-        self.assertNotIn(("Secret", "fred-weaver", "fred-analytics-reader"), manifests)
-        identities = json.loads(manifests[
-            "Secret", "fred-infra", "fred-opensearch-identities"]["stringData"]["identities.json"])
-        self.assertNotIn("fred-analytics-reader", identities)
-
-    def test_weaver_keeps_existing_trust_and_uses_reader_secret(self):
-        values = yaml.safe_load((ROOT / "k3d-apps/fred/values-weaver.yaml").read_text())
-        app = values["applications"]["control-plane-backend"]
-        history = app["configuration"]["storage"]["history"]
-        self.assertEqual(history, {
-            "url": "https://opensearch:9200", "index": "weaver-kpi",
-            "username": "fred-analytics-reader", "password_env_var": "FRED_HISTORY_PASSWORD",
-        })
-        env = {item["name"]: item for item in app["extraEnvVars"]}
-        self.assertEqual(env["SSL_CERT_FILE"]["value"], "/etc/fred/node-ca/ca-certificates.crt")
-        self.assertEqual(env["SSL_CERT_DIR"]["value"], "/etc/fred/opensearch-ca")
-        self.assertEqual(env["FRED_HISTORY_PASSWORD"]["valueFrom"]["secretKeyRef"],
-                         {"name": "fred-analytics-reader", "key": "password"})
-        self.assertFalse(any("secret" in volume for volume in app["extraVolumes"]))
 
 
 class CertificateVerification(unittest.TestCase):
