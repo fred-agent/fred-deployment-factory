@@ -42,6 +42,7 @@ make docker-swift-up           # stop Weaver data containers, create/start Swift
 make docker-swift-env          # usual endpoints, selected data profile
 make docker-start              # stop Swift data and resume existing Weaver data
 make docker-swift-start        # stop Weaver data and resume existing Swift data
+make docker-swift-stop         # stop Swift data containers and keep their volumes
 make docker-stop               # stop Swift, Weaver and Keycloak; keep everything
 ```
 
