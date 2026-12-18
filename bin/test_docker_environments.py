@@ -362,6 +362,15 @@ printf '%s\\n' "$*" >> "$CALLS"
                         self.assertEqual([line.split()[-1] for line in calls.read_text().splitlines()],
                                          ["setup-env", "docker-prepare"])
 
+    def test_swift_stop_stops_only_swift_data_projects(self):
+        commands = make("-sn", "docker-swift-stop", "DOCKER_ENV=weaver")
+        projects = re.search(r"for project in (.+); do", commands).group(1).split()
+        self.assertCountEqual(projects, set(PROJECTS) - {"keycloak"})
+        self.assertIn("-p $project stop", commands)
+        self.assertNotIn("-p weaver-", commands)
+        self.assertNotIn("-p keycloak", commands)
+        self.assertNotIn(" down", commands)
+
     def test_stop_stops_both_stacks_and_keycloak_and_deletes_nothing(self):
         for variant in ("swift", "weaver"):
             with self.subTest(variant=variant):
@@ -393,7 +402,7 @@ printf '%s\\n' "$*" >> "$CALLS"
 
     def test_retired_commands_name_their_replacement(self):
         for target, replacement in (("docker-down", "make docker-stop"), ("docker-swift-down", "make docker-stop"),
-                                    ("docker-swift-stop", "make docker-stop"), ("docker-destroy", "make docker-wipe")):
+                                    ("docker-destroy", "make docker-wipe")):
             with self.subTest(target=target):
                 result = subprocess.run(["make", "--no-print-directory", target], cwd=ROOT,
                                         text=True, capture_output=True)

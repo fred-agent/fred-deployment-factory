@@ -223,13 +223,16 @@ docker-swift-up: ## Switch to Swift's data on the usual ports, keeping shared Ke
 docker-swift-start: ## Switch to and resume Swift containers and their existing data
 	@$(MAKE) DOCKER_ENV=swift docker-start
 
+docker-swift-stop: ## Stop Swift data containers and keep their volumes and shared Keycloak
+	@$(MAKE) DOCKER_ENV=swift docker-data-stop
+
 docker-swift-wipe: ## docker-stop, then DELETE Swift's data; Keycloak accounts kept
 	@$(MAKE) DOCKER_ENV=swift docker-wipe
 
 docker-swift-env: ## Show Swift endpoints and browser DNS setup
 	@$(MAKE) DOCKER_ENV=swift docker-env
 
-.PHONY: docker-env docker-config docker-switch shared-env-setup docker-swift-up docker-swift-start docker-swift-wipe docker-swift-env
+.PHONY: docker-env docker-config docker-switch shared-env-setup docker-swift-up docker-swift-start docker-swift-stop docker-swift-wipe docker-swift-env
 
 network-create:
 	@docker network inspect "$(DOCKER_NETWORK_NAME)" >/dev/null 2>&1 || \
@@ -470,7 +473,7 @@ docker-data-stop: env-setup
 	done
 
 # Retired commands fail with their replacement, as the k3d ones do.
-docker-down docker-swift-down docker-swift-stop:
+docker-down docker-swift-down:
 	@echo 'Removed command. Use make docker-stop: it stops everything and deletes nothing.' >&2
 	@exit 2
 
@@ -582,7 +585,7 @@ BRANCH ?= swift
 ecosystem-audit: ## Do the sibling checkouts agree on Fred's libraries? Branch, constraints, locks, npm: make ecosystem-audit [BRANCH=swift]
 	@bin/ecosystem-audit --branch "$(BRANCH)" --fetch
 
-.PHONY: docker-prepare fred-json fred-text fred-stop logging-up logging-down zabbix-up zabbix-provision-fred zabbix-down help network-create env-setup keycloak-post-install postgres-up keycloak-up seaweedfs-up opensearch-up clickhouse-up langfuse-up prometheus-up grafana-up temporal-up preflight-check docker-up docker-start docker-stop docker-data-stop docker-down docker-swift-down docker-swift-stop all-down docker-wipe docker-wipe-auth docker-destroy checkpoint-save checkpoint-restore docker-restart-from-checkpoint checkpoint-list checkpoint-delete check-pure-infrastructure ecosystem-audit keycloak-token-short keycloak-token-normal keycloak-token-status
+.PHONY: docker-prepare fred-json fred-text fred-stop logging-up logging-down zabbix-up zabbix-provision-fred zabbix-down help network-create env-setup keycloak-post-install postgres-up keycloak-up seaweedfs-up opensearch-up clickhouse-up langfuse-up prometheus-up grafana-up temporal-up preflight-check docker-up docker-start docker-stop docker-data-stop docker-down docker-swift-down all-down docker-wipe docker-wipe-auth docker-destroy checkpoint-save checkpoint-restore docker-restart-from-checkpoint checkpoint-list checkpoint-delete check-pure-infrastructure ecosystem-audit keycloak-token-short keycloak-token-normal keycloak-token-status
 
 ##@ Optional ZITADEL identity-provider test
 ZITADEL_COMPOSE = docker compose --env-file docker/zitadel/.env -f docker/zitadel/compose.yaml -p fred-zitadel
