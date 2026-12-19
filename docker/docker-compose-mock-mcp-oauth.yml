@@ -5,6 +5,9 @@ services:
       - "127.0.0.1:8445:8445"
     environment:
       MOCK_MCP_OAUTH_CALLBACK_URL: ${MOCK_MCP_OAUTH_CALLBACK_URL:-http://localhost:5173/fred/agents/v2/agents/mcp-oauth/callback}
+      MOCK_MCP_OAUTH_REGISTRY: /data/clients.jsonl
+    volumes:
+      - mock-oauth-clients:/data
     healthcheck:
       test:
         - CMD
@@ -42,6 +45,9 @@ services:
       interval: 3s
       timeout: 3s
       retries: 15
+
+volumes:
+  mock-oauth-clients:
 
 networks:
   keycloak:

@@ -16,12 +16,19 @@ from fastmcp.server.auth import RemoteAuthProvider
 from fastmcp.server.auth.providers import in_memory
 from fastmcp.server.auth.providers.jwt import JWTVerifier
 from fastmcp.server.auth.redirect_validation import build_client_redirect
-from mcp.server.auth.provider import AuthorizationParams, AuthorizeError
-from mcp.server.auth.settings import ClientRegistrationOptions
+from mcp.server.auth.handlers.metadata import MetadataHandler
+from mcp.server.auth.provider import (
+    AuthorizationParams,
+    AuthorizeError,
+    RegistrationError,
+)
+from mcp.server.auth.routes import build_metadata, cors_middleware
+from mcp.server.auth.settings import ClientRegistrationOptions, RevocationOptions
 from mcp.shared.auth import OAuthClientInformationFull
 from pydantic import AnyHttpUrl, AnyUrl
 from starlette.requests import Request
 from starlette.responses import HTMLResponse, RedirectResponse, Response
+from starlette.routing import Route
 
 ISSUER = "http://localhost:8445/"
 CLIENT_ID = "fred-mock-mcp-oauth"
@@ -29,6 +36,7 @@ DEMO_USERNAME = "admin"
 DEMO_PASSWORD = "Azerty123_"
 LOGIN_LIFETIME = 600
 MAX_PENDING_LOGINS = 128
+MAX_CLIENTS = 128
 LOGIN_HEADERS = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"}
 LOGIN_PAGE = Template(
     Path(__file__).with_name("login.html").read_text(encoding="utf-8")
@@ -48,10 +56,76 @@ class MockOAuthProvider(in_memory.InMemoryOAuthProvider):
             base_url=ISSUER,
             required_scopes=["read"],
             client_registration_options=ClientRegistrationOptions(
+                enabled=True,
                 valid_scopes=["read", "offline_access"],
             ),
         )
         self.pending_logins: dict[str, PendingLogin] = {}
+        self.callback = AnyUrl(os.environ["MOCK_MCP_OAUTH_CALLBACK_URL"])
+        registry = os.getenv("MOCK_MCP_OAUTH_REGISTRY")
+        self.registry = Path(registry) if registry else None
+
+    def get_routes(self, mcp_path: str | None = None) -> list[Route]:
+        routes = super().get_routes(mcp_path)
+        # The SDK advertises only confidential methods even for a public client.
+        metadata = build_metadata(
+            self.base_url, None, self.client_registration_options, RevocationOptions()
+        )
+        metadata.token_endpoint_auth_methods_supported = ["none"]
+        metadata.authorization_response_iss_parameter_supported = True
+        methods = ["GET", "OPTIONS"]
+        return [
+            Route(
+                route.path,
+                cors_middleware(MetadataHandler(metadata).handle, methods),
+                methods=methods,
+            )
+            if route.path == "/.well-known/oauth-authorization-server"
+            else route
+            for route in routes
+        ]
+
+    async def restore_clients(self) -> None:
+        # Fred reuses the public client across mock restarts. User grants stay in memory.
+        if self.registry and self.registry.is_file():
+            for line in self.registry.read_text(encoding="utf-8").splitlines():
+                client = OAuthClientInformationFull.model_validate_json(line)
+                if client.redirect_uris == [self.callback]:
+                    await super().register_client(client)
+
+    async def register_client(self, client_info: OAuthClientInformationFull) -> None:
+        if client_info.redirect_uris != [self.callback]:
+            raise RegistrationError(
+                "invalid_redirect_uri", "Use the configured Fred callback."
+            )
+        if (
+            client_info.token_endpoint_auth_method != "none"
+            or client_info.client_secret
+        ):
+            raise RegistrationError(
+                "invalid_client_metadata", "Use a public PKCE client."
+            )
+        await super().register_client(client_info)
+        if client_info.client_id == CLIENT_ID:
+            return
+        # Keep the fixed client and the most recent dynamic registrations.
+        if len(self.clients) > MAX_CLIENTS:
+            del self.clients[next(key for key in self.clients if key != CLIENT_ID)]
+        if self.registry:
+            fields = {
+                "client_id",
+                "redirect_uris",
+                "token_endpoint_auth_method",
+                "grant_types",
+                "scope",
+            }
+            pending = self.registry.with_suffix(".tmp")
+            with pending.open("w", encoding="utf-8") as file:
+                for key, client in self.clients.items():
+                    if key != CLIENT_ID:
+                        file.write(client.model_dump_json(include=fields) + "\n")
+            pending.replace(self.registry)
+        print("OAuth Ping: public client registered", flush=True)
 
     async def authorize(
         self, client: OAuthClientInformationFull, params: AuthorizationParams
@@ -140,12 +214,13 @@ async def mock_server() -> FastMCP:
     await provider.register_client(
         OAuthClientInformationFull(
             client_id=CLIENT_ID,
-            redirect_uris=[AnyUrl(os.environ["MOCK_MCP_OAUTH_CALLBACK_URL"])],
+            redirect_uris=[provider.callback],
             token_endpoint_auth_method="none",
             grant_types=["authorization_code", "refresh_token"],
             scope="read offline_access",
         )
     )
+    await provider.restore_clients()
     mcp = FastMCP("OAuth Ping", auth=provider)
     add_login_route(mcp, provider)
     return mcp

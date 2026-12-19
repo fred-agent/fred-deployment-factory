@@ -66,24 +66,35 @@ Start the mock from the deployment factory.
 make mock-mcp-oauth-up
 ```
 
-In the Swift checkout, enable **OAuth Ping** in
-`apps/fred-agents/config/mcp_catalog_external.yaml`. Run
-`make setup-mcp-oauth-key` to set the encryption key in the local Fred Agents
-`.env`, then start Fred with its usual `make run`.
+The Swift checkout enables **OAuth Ping** in
+`apps/fred-agents/config/mcp_catalog_external.yaml`. Its Streamable HTTP entry
+uses `auth_mode: oauth` and `url: http://localhost:8445/mcp` without any
+`settings.oauth`. Fred discovers the issuer and scopes and registers a public
+client at the advertised endpoint. The original `fred-mock-mcp-oauth` client
+remains available to older checkouts.
+
+From the Swift checkout, with `apps/fred-agents/config/.env` already present,
+run `make setup-mcp-oauth-key` to set the encryption key, then `make run`.
 If the backends are already running, restart Fred Agents with `make run` in
 `apps/fred-agents` to reload the catalog and start the frontend with `make run`
 in `apps/frontend`.
 
-Open [the local chat](http://localhost:5173), select **OAuth Ping** for a test
-agent and connect from the puzzle menu. Enter the demo credentials shown on the
+As a platform administrator, enable **OAuth Ping** for the test team in
+Administration > Features. Select it for a test agent, open
+[the local chat](http://localhost:5173) and connect from the puzzle menu.
+Enter the demo credentials shown on the
 ping-pong sign-in page and submit the form to authorize Fred. The mock listens at
 `http://localhost:8445/mcp` and sends the browser back to
 `http://localhost:5173/fred/agents/v2/agents/mcp-oauth/callback`. To use another
 local frontend origin, set `MOCK_MCP_OAUTH_CALLBACK_URL` when starting the mock
 and match `mcp_oauth.public_runtime_url` in Fred Agents.
 
-Call `oauth_ping` to verify the connection. The mock issues access tokens that
-expire after 60 seconds. Stop the mock with
+Call `oauth_ping` and expect `mcp-oauth-pong`. Call it again after 60 seconds
+to exercise refresh. The mock accepts public registrations only for the configured
+callback. Compose retains the last 127 dynamic public clients in
+`mock-oauth-clients` across restarts. User grants expire on restart, so
+reconnect from the chat.
+Stop the mock with
 `make mock-mcp-oauth-down`.
 
 ### OAuth Ping with Keycloak
@@ -97,7 +108,9 @@ This provisions the `mcp-dev` realm and starts the resource server on
 `FRED_MCP_EXTERNAL_CATALOG_FILE` to its absolute path when starting Fred Agents.
 The callback uses the usual `http://localhost:5173` frontend.
 
-Attach the Keycloak entry to a test agent, then connect it from the external
+For Swift's built-in catalog, enable the Keycloak entry for the test team in
+Administration > Features.
+Attach it to a test agent, then connect it from the external
 tool connections menu in the chat.
 On Keycloak, sign in as `admin` with demo password `Azerty123_`, then grant
 access. The realm issues access tokens for the MCP resource with a 60-second
