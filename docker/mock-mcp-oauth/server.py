@@ -90,8 +90,14 @@ class MockOAuthProvider(in_memory.InMemoryOAuthProvider):
         if self.registry and self.registry.is_file():
             for line in self.registry.read_text(encoding="utf-8").splitlines():
                 client = OAuthClientInformationFull.model_validate_json(line)
-                if client.redirect_uris == [self.callback]:
-                    await super().register_client(client)
+                await super().register_client(client)
+
+    async def get_client(self, client_id: str) -> OAuthClientInformationFull | None:
+        # A temporary change of frontend port must not discard the old registration.
+        client = await super().get_client(client_id)
+        if client and client.redirect_uris == [self.callback]:
+            return client
+        return None
 
     async def register_client(self, client_info: OAuthClientInformationFull) -> None:
         if client_info.redirect_uris != [self.callback]:

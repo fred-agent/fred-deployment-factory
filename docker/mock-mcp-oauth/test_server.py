@@ -32,7 +32,7 @@ class OAuthPingTests(IsolatedAsyncioTestCase):
                 MOCK_MCP_OAUTH_REGISTRY=str(registry),
             )
         )
-        self.enterContext(patch.object(server, "MAX_CLIENTS", 2))
+        self.enterContext(patch.object(server, "MAX_CLIENTS", 3))
         async with await client() as http:
             metadata = (
                 await http.get("/.well-known/oauth-authorization-server")
@@ -60,7 +60,20 @@ class OAuthPingTests(IsolatedAsyncioTestCase):
                 self.assertFalse(registration.json().get("client_secret"))
             dynamic_id = registration.json()["client_id"]
             self.assertNotEqual(dynamic_id, server.CLIENT_ID)
-            self.assertEqual(len(registry.read_text().splitlines()), 1)
+
+        alternate = CALLBACK.replace(":5173/", ":5174/")
+        with patch.dict(os.environ, MOCK_MCP_OAUTH_CALLBACK_URL=alternate):
+            async with await client() as http:
+                registration = await http.post(
+                    endpoint, json={**request, "redirect_uris": [alternate]}
+                )
+                self.assertEqual(registration.status_code, 201)
+                other_id = registration.json()["client_id"]
+                self.assertEqual(len(registry.read_text().splitlines()), 2)
+
+        provider = server.MockOAuthProvider()
+        await provider.restore_clients()
+        self.assertIsNone(await provider.get_client(other_id))
 
         async with await client() as http:
             for client_id in (server.CLIENT_ID, dynamic_id):
