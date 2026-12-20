@@ -30,7 +30,6 @@ from starlette.requests import Request
 from starlette.responses import HTMLResponse, RedirectResponse, Response
 from starlette.routing import Route
 
-ISSUER = "http://localhost:8445/"
 DEMO_USERNAME = "admin"
 DEMO_PASSWORD = "Azerty123_"
 LOGIN_LIFETIME = 600
@@ -52,7 +51,7 @@ class PendingLogin:
 class MockOAuthProvider(in_memory.InMemoryOAuthProvider):
     def __init__(self) -> None:
         super().__init__(
-            base_url=ISSUER,
+            base_url=os.getenv("MCP_PING_BASE_URL", "http://localhost:8445"),
             required_scopes=["read"],
             client_registration_options=ClientRegistrationOptions(
                 enabled=True,
@@ -144,13 +143,13 @@ class MockOAuthProvider(in_memory.InMemoryOAuthProvider):
         self.pending_logins[request_id] = PendingLogin(
             client, params, now + LOGIN_LIFETIME
         )
-        return f"{ISSUER}login?{urlencode({'request_id': request_id})}"
+        return f"{self.base_url}login?{urlencode({'request_id': request_id})}"
 
     async def complete_login(self, request_id: str) -> str:
         # Keep the redirect, state and PKCE parameters validated by /authorize.
         pending = self.pending_logins.pop(request_id)
         redirect = await super().authorize(pending.client, pending.params)
-        return build_client_redirect(redirect, {}, iss=ISSUER)
+        return build_client_redirect(redirect, {}, iss=str(self.base_url))
 
     async def exchange_refresh_token(self, client, refresh_token, scopes):
         token = await super().exchange_refresh_token(client, refresh_token, scopes)
@@ -218,13 +217,13 @@ async def mock_server() -> FastMCP:
     return mcp
 
 
-def keycloak_server(issuer: str) -> FastMCP:
+def keycloak_server(issuer: str, path: str) -> FastMCP:
     base_url = os.environ["MCP_PING_BASE_URL"].rstrip("/")
     provider = RemoteAuthProvider(
         token_verifier=JWTVerifier(
             jwks_uri=os.environ["MCP_PING_JWKS_URL"],
             issuer=issuer,
-            audience=f"{base_url}/mcp",
+            audience=f"{base_url}{path}",
             required_scopes=["read"],
         ),
         authorization_servers=[AnyHttpUrl(issuer)],
@@ -234,18 +233,23 @@ def keycloak_server(issuer: str) -> FastMCP:
     return FastMCP("OAuth Ping", auth=provider)
 
 
-async def main() -> None:
+async def create_app():
+    path = os.getenv("MCP_PING_PATH", "/mcp")
     issuer = os.getenv("MCP_PING_KEYCLOAK_ISSUER")
-    mcp = keycloak_server(issuer) if issuer else await mock_server()
+    mcp = keycloak_server(issuer, path) if issuer else await mock_server()
 
     @mcp.tool
     def oauth_ping() -> str:
         """Verify the connection to the local OAuth MCP server."""
         return "mcp-oauth-pong"
 
+    return mcp.http_app(path=path, stateless_http=True)
+
+
+async def main() -> None:
     await uvicorn.Server(
         uvicorn.Config(
-            mcp.http_app(path="/mcp", stateless_http=True),
+            await create_app(),
             host="0.0.0.0",
             port=8445,
             access_log=False,

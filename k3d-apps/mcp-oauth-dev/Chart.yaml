@@ -1,5 +1,5 @@
 apiVersion: v2
 name: mcp-oauth-dev
-description: Opt-in OAuth Ping fixture for the local k3d cluster
-version: 0.1.0
+description: Opt-in OAuth Ping servers with Discovery and Keycloak for k3d
+version: 0.2.0
 type: application

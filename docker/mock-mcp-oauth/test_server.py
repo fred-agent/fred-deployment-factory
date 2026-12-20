@@ -10,18 +10,41 @@ from urllib.parse import urlsplit
 import httpx2
 import server
 
+ISSUER = "http://localhost:8445/"
 CALLBACK = "http://localhost:5173/fred/agents/v2/agents/mcp-oauth/callback"
 
 
 async def client() -> httpx2.AsyncClient:
-    mcp = await server.mock_server()
-    app = mcp.http_app(path="/mcp", stateless_http=True)
+    app = await server.create_app()
     return httpx2.AsyncClient(
-        transport=httpx2.ASGITransport(app=app), base_url=server.ISSUER
+        transport=httpx2.ASGITransport(app=app),
+        base_url=os.getenv("MCP_PING_BASE_URL", ISSUER),
     )
 
 
 class OAuthPingTests(IsolatedAsyncioTestCase):
+    async def test_discovery_behind_https_ingress(self):
+        origin = "https://app-keycloak:8447"
+        self.enterContext(
+            patch.dict(
+                os.environ,
+                MCP_PING_BASE_URL=origin,
+                MCP_PING_PATH="/discovery/mcp",
+                MOCK_MCP_OAUTH_CALLBACK_URL=CALLBACK.replace(":5173/", ":8088/"),
+            )
+        )
+        async with await client() as http:
+            resource = await http.get(
+                "/.well-known/oauth-protected-resource/discovery/mcp"
+            )
+            self.assertEqual(resource.json()["resource"], origin + "/discovery/mcp")
+            self.assertEqual(resource.json()["authorization_servers"], [origin + "/"])
+            metadata = (
+                await http.get("/.well-known/oauth-authorization-server")
+            ).json()
+            self.assertEqual(metadata["issuer"], origin + "/")
+            self.assertEqual(metadata["registration_endpoint"], origin + "/register")
+
     async def test_registration_and_login_after_restart(self):
         directory = self.enterContext(TemporaryDirectory())
         registry = Path(directory) / "clients.jsonl"
@@ -85,7 +108,7 @@ class OAuthPingTests(IsolatedAsyncioTestCase):
                     "code_challenge": "a" * 43,
                     "code_challenge_method": "S256",
                     "scope": "read",
-                    "resource": server.ISSUER + "mcp",
+                    "resource": ISSUER + "mcp",
                 },
             )
             self.assertTrue(response.is_redirect)

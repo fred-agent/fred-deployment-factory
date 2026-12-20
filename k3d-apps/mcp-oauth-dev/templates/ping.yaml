@@ -1,47 +1,82 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mcp-oauth-clients
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Mi
+{{- range $mode, $path := dict "discovery" "/discovery/mcp" "keycloak" "/mcp" }}
+{{- $name := printf "mcp-oauth-%s" $mode }}
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: mcp-oauth-dev
+  name: {{ $name }}
 spec:
   replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
-      app: mcp-oauth-dev
+      app: {{ $name }}
   template:
     metadata:
       labels:
-        app: mcp-oauth-dev
+        app: {{ $name }}
     spec:
       containers:
         - name: oauth-ping
-          image: {{ .Values.image | quote }}
+          image: {{ $.Values.image | quote }}
           imagePullPolicy: Never
           env:
             - name: MCP_PING_BASE_URL
               value: https://app-keycloak:8447
+            - name: MCP_PING_PATH
+              value: {{ $path }}
+            {{- if eq $mode "keycloak" }}
             - name: MCP_PING_KEYCLOAK_ISSUER
               value: https://app-keycloak:8447/realms/mcp-dev
             - name: MCP_PING_JWKS_URL
               value: http://keycloak:8080/realms/mcp-dev/protocol/openid-connect/certs
+            {{- else }}
+            - name: MOCK_MCP_OAUTH_CALLBACK_URL
+              value: http://localhost:8088/fred/agents/v2/agents/mcp-oauth/callback
+            - name: MOCK_MCP_OAUTH_REGISTRY
+              value: /data/clients.jsonl
+          volumeMounts:
+            - name: clients
+              mountPath: /data
+            {{- end }}
           ports:
             - name: http
               containerPort: 8445
           readinessProbe:
             httpGet:
-              path: /.well-known/oauth-protected-resource/mcp
+              path: /.well-known/oauth-protected-resource{{ $path }}
               port: http
           resources:
             requests:
               cpu: 20m
               memory: 64Mi
+      {{- if eq $mode "discovery" }}
+      volumes:
+        - name: clients
+          persistentVolumeClaim:
+            claimName: mcp-oauth-clients
+      {{- end }}
 ---
 apiVersion: v1
 kind: Service
 metadata:
-  name: mcp-oauth-dev
+  name: {{ $name }}
 spec:
   selector:
-    app: mcp-oauth-dev
+    app: {{ $name }}
   ports:
     - port: 8445
       targetPort: http
+{{- end }}

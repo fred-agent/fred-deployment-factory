@@ -79,7 +79,7 @@ If the backends are already running, restart Fred Agents with `make run` in
 in `apps/frontend`.
 
 As a platform administrator, enable **OAuth Ping** for the test team in
-Administration > Features. Select it for a test agent, open
+Technical console > Features. Select it for a test agent, open
 [the local chat](http://localhost:5173) and connect from the puzzle menu.
 Enter the demo credentials shown on the
 ping-pong sign-in page and submit the form to authorize Fred. The mock listens at
@@ -105,7 +105,7 @@ This provisions the `mcp-dev` realm and starts the resource server on
 `oauth-ping-keycloak` entry in `apps/fred-agents/config/mcp_catalog_external.yaml`.
 The callback uses the usual `http://localhost:5173` frontend.
 
-Enable **OAuth Ping (Keycloak)** for the test team in Administration > Features.
+Enable **OAuth Ping (Keycloak)** for the test team in Technical console > Features.
 Attach it to a test agent, then connect it from the external tool connections
 menu in the chat.
 On Keycloak, sign in as `admin` with demo password `Azerty123_`, then grant
@@ -117,8 +117,8 @@ To test SSO reuse, first sign in to the [mcp-dev account console](http://localho
 
 ### OAuth Ping on k3d
 
-After `make k3d-up`, use Swift from an OAuth-capable checkout. The OAuth setup
-uses `jq` and your host CA bundle. If the bundle lives outside the default
+After `make k3d-up`, use a Swift checkout with MCP OAuth discovery support.
+The OAuth setup uses `jq` and your host CA bundle. If the bundle lives outside the default
 system paths, pass `K3D_CA_BUNDLE=/path/to/ca-bundle.crt` to the setup command.
 
 ```bash
@@ -127,12 +127,16 @@ make k3d-app FRED=swift APP=fred DIR=../fred VALUES=k3d-apps/fred/mcp-oauth-swif
 make k3d-mock-mcp-oauth-forward
 ```
 
-The optional release provisions the same demo realm and publishes its endpoints
-and the MCP resource at `https://app-keycloak:8447`. Traefik terminates TLS.
+The optional release starts both servers behind one HTTPS ingress.
+
+| Swift catalog entry | MCP URL | Sign-in |
+| --- | --- | --- |
+| OAuth Ping | `https://app-keycloak:8447/discovery/mcp` | Fred discovers the issuer and registers a public client from the MCP URL. Use the credentials on the ping-pong page. |
+| OAuth Ping (Keycloak) | `https://app-keycloak:8447/mcp` | Keycloak uses the `fred-mcp-dev` client in the `mcp-dev` realm. Sign in with the same demo account. |
+
 Use the standard `/etc/hosts` entry for `app-keycloak` and keep the port forward
-running while using the browser. The release creates an installation-specific CA
-and mounts it alongside the system trust bundle in Fred Agents. Export the CA
-for the test browser:
+running. The release mounts its CA alongside the system trust bundle in Fred
+Agents. Export the CA for the test browser.
 
 ```bash
 mkdir -p .cache/k3d-apps/mcp-oauth
@@ -141,13 +145,15 @@ kubectl --context k3d-fred -n fred-infra get secret mcp-oauth-dev-tls \
 ```
 
 Import the CA into your test browser's trust store, then open
-<http://localhost:8088>. The loopback frontend origin allows the local HTTP
-callback. Attach OAuth Ping to a test agent and connect it with the same
-demo credentials as on Compose.
+<http://localhost:8088>. In Technical console > Features, enable the servers for
+the test team. Both entries use `team_scope: admin_gated`. Test one at a time
+since both expose `oauth_ping`. Attach the selected server to a test agent,
+connect from the chat and check that `oauth_ping` returns `mcp-oauth-pong`.
 
 Redeploy Swift with its regular values before running
-`make k3d-mock-mcp-oauth-down`. The realm and the TLS and encryption keys
-are kept for subsequent tests.
+`make k3d-mock-mcp-oauth-down`. This keeps the realm, TLS credentials, encryption
+key and Discovery client registry. Reconnect after restarting Discovery because
+user grants live in memory.
 
 ## Docker Compose: Weaver (default) or Swift on the host
 
