@@ -31,7 +31,6 @@ from starlette.responses import HTMLResponse, RedirectResponse, Response
 from starlette.routing import Route
 
 ISSUER = "http://localhost:8445/"
-CLIENT_ID = "fred-mock-mcp-oauth"
 DEMO_USERNAME = "admin"
 DEMO_PASSWORD = "Azerty123_"
 LOGIN_LIFETIME = 600
@@ -112,11 +111,8 @@ class MockOAuthProvider(in_memory.InMemoryOAuthProvider):
                 "invalid_client_metadata", "Use a public PKCE client."
             )
         await super().register_client(client_info)
-        if client_info.client_id == CLIENT_ID:
-            return
-        # Keep the fixed client and the most recent dynamic registrations.
         if len(self.clients) > MAX_CLIENTS:
-            del self.clients[next(key for key in self.clients if key != CLIENT_ID)]
+            del self.clients[next(iter(self.clients))]
         if self.registry:
             fields = {
                 "client_id",
@@ -127,9 +123,8 @@ class MockOAuthProvider(in_memory.InMemoryOAuthProvider):
             }
             pending = self.registry.with_suffix(".tmp")
             with pending.open("w", encoding="utf-8") as file:
-                for key, client in self.clients.items():
-                    if key != CLIENT_ID:
-                        file.write(client.model_dump_json(include=fields) + "\n")
+                for client in self.clients.values():
+                    file.write(client.model_dump_json(include=fields) + "\n")
             pending.replace(self.registry)
         print("OAuth Ping: public client registered", flush=True)
 
@@ -217,15 +212,6 @@ async def mock_server() -> FastMCP:
     # Keep the renewal path quick to verify in the browser.
     in_memory.DEFAULT_ACCESS_TOKEN_EXPIRY_SECONDS = 60
     provider = MockOAuthProvider()
-    await provider.register_client(
-        OAuthClientInformationFull(
-            client_id=CLIENT_ID,
-            redirect_uris=[provider.callback],
-            token_endpoint_auth_method="none",
-            grant_types=["authorization_code", "refresh_token"],
-            scope="read offline_access",
-        )
-    )
     await provider.restore_clients()
     mcp = FastMCP("OAuth Ping", auth=provider)
     add_login_route(mcp, provider)

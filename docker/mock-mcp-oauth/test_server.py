@@ -32,7 +32,7 @@ class OAuthPingTests(IsolatedAsyncioTestCase):
                 MOCK_MCP_OAUTH_REGISTRY=str(registry),
             )
         )
-        self.enterContext(patch.object(server, "MAX_CLIENTS", 3))
+        self.enterContext(patch.object(server, "MAX_CLIENTS", 2))
         async with await client() as http:
             metadata = (
                 await http.get("/.well-known/oauth-authorization-server")
@@ -59,7 +59,6 @@ class OAuthPingTests(IsolatedAsyncioTestCase):
                 self.assertEqual(registration.status_code, 201)
                 self.assertFalse(registration.json().get("client_secret"))
             dynamic_id = registration.json()["client_id"]
-            self.assertNotEqual(dynamic_id, server.CLIENT_ID)
 
         alternate = CALLBACK.replace(":5173/", ":5174/")
         with patch.dict(os.environ, MOCK_MCP_OAUTH_CALLBACK_URL=alternate):
@@ -69,26 +68,25 @@ class OAuthPingTests(IsolatedAsyncioTestCase):
                 )
                 self.assertEqual(registration.status_code, 201)
                 other_id = registration.json()["client_id"]
-                self.assertEqual(len(registry.read_text().splitlines()), 2)
 
         provider = server.MockOAuthProvider()
         await provider.restore_clients()
+        self.assertEqual(list(provider.clients), [dynamic_id, other_id])
         self.assertIsNone(await provider.get_client(other_id))
 
         async with await client() as http:
-            for client_id in (server.CLIENT_ID, dynamic_id):
-                response = await http.get(
-                    metadata["authorization_endpoint"],
-                    params={
-                        "response_type": "code",
-                        "client_id": client_id,
-                        "redirect_uri": CALLBACK,
-                        "state": "test-state",
-                        "code_challenge": "a" * 43,
-                        "code_challenge_method": "S256",
-                        "scope": "read",
-                        "resource": server.ISSUER + "mcp",
-                    },
-                )
-                self.assertTrue(response.is_redirect)
-                self.assertEqual(urlsplit(response.headers["location"]).path, "/login")
+            response = await http.get(
+                metadata["authorization_endpoint"],
+                params={
+                    "response_type": "code",
+                    "client_id": dynamic_id,
+                    "redirect_uri": CALLBACK,
+                    "state": "test-state",
+                    "code_challenge": "a" * 43,
+                    "code_challenge_method": "S256",
+                    "scope": "read",
+                    "resource": server.ISSUER + "mcp",
+                },
+            )
+            self.assertTrue(response.is_redirect)
+            self.assertEqual(urlsplit(response.headers["location"]).path, "/login")

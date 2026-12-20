@@ -70,8 +70,7 @@ The Swift checkout enables **OAuth Ping** in
 `apps/fred-agents/config/mcp_catalog_external.yaml`. Its Streamable HTTP entry
 uses `auth_mode: oauth` and `url: http://localhost:8445/mcp` without any
 `settings.oauth`. Fred discovers the issuer and scopes and registers a public
-client at the advertised endpoint. The original `fred-mock-mcp-oauth` client
-remains available to older checkouts.
+client at the advertised endpoint.
 
 From the Swift checkout, with `apps/fred-agents/config/.env` already present,
 run `make setup-mcp-oauth-key` to set the encryption key, then `make run`.
@@ -91,7 +90,7 @@ and match `mcp_oauth.public_runtime_url` in Fred Agents.
 
 Call `oauth_ping` and expect `mcp-oauth-pong`. Call it again after 60 seconds
 to exercise refresh. The mock accepts public registrations only for the configured
-callback. Compose retains the last 127 dynamic public clients in
+callback. Compose retains the last 128 dynamic public clients in
 `mock-oauth-clients` across restarts. User grants expire on restart, so
 reconnect from the chat.
 Stop the mock with
@@ -103,15 +102,12 @@ With the Compose Keycloak running, run `make mock-mcp-oauth-keycloak-up`.
 This provisions the `mcp-dev` realm and starts the resource server on
 `http://localhost:8446/mcp`. In the Swift checkout, run
 `make setup-mcp-oauth-key` before starting Fred Agents and use the local
-`oauth-ping-keycloak` catalog entry. To use the standalone
-[Keycloak catalog](../docker/mock-mcp-oauth/keycloak-catalog.yaml), set
-`FRED_MCP_EXTERNAL_CATALOG_FILE` to its absolute path when starting Fred Agents.
+`oauth-ping-keycloak` entry in `apps/fred-agents/config/mcp_catalog_external.yaml`.
 The callback uses the usual `http://localhost:5173` frontend.
 
-For Swift's built-in catalog, enable the Keycloak entry for the test team in
-Administration > Features.
-Attach it to a test agent, then connect it from the external
-tool connections menu in the chat.
+Enable **OAuth Ping (Keycloak)** for the test team in Administration > Features.
+Attach it to a test agent, then connect it from the external tool connections
+menu in the chat.
 On Keycloak, sign in as `admin` with demo password `Azerty123_`, then grant
 access. The realm issues access tokens for the MCP resource with a 60-second
 lifetime. `make mock-mcp-oauth-keycloak-down` stops the resource server and
