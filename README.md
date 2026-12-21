@@ -198,7 +198,8 @@ make mock-mcp-oauth-down
 [Connect a local Swift runtime to the mock](docs/LOCAL-DEVELOPMENT.md#mock-mcp-oauth).
 
 To test with the local Keycloak, run `make mock-mcp-oauth-keycloak-up`.
-[Compose and k3d Keycloak recipes](docs/LOCAL-DEVELOPMENT.md#oauth-ping-with-keycloak).
+See [Keycloak on Compose](docs/LOCAL-DEVELOPMENT.md#oauth-ping-with-keycloak)
+or [both variants on k3d](docs/LOCAL-DEVELOPMENT.md#oauth-ping-on-k3d).
 
 ## Technical reference
 

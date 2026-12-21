@@ -25,18 +25,23 @@ spec:
               service:
                 name: keycloak
                 port: {number: 8080}
-          - path: /mcp
+          {{- range $path := list "/mcp" "/.well-known/oauth-protected-resource/mcp" }}
+          - path: {{ $path }}
             pathType: Exact
             backend:
               service:
-                name: mcp-oauth-dev
+                name: mcp-oauth-keycloak
                 port: {number: 8445}
-          - path: /.well-known/oauth-protected-resource
-            pathType: Prefix
+          {{- end }}
+          {{- range $path := list "/discovery/mcp" "/.well-known/oauth-protected-resource/discovery/mcp"
+                "/.well-known/oauth-authorization-server" "/register" "/authorize" "/login" "/token" }}
+          - path: {{ $path }}
+            pathType: Exact
             backend:
               service:
-                name: mcp-oauth-dev
+                name: mcp-oauth-discovery
                 port: {number: 8445}
+          {{- end }}
 ---
 apiVersion: v1
 kind: Service

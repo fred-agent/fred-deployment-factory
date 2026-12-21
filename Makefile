@@ -168,13 +168,13 @@ k3d-wipe: ## DELETE cluster fred and ALL its data; checkouts remain untouched
 ##@ k3d applications (separate from infrastructure)
 
 .PHONY: k3d-mock-mcp-oauth-up k3d-mock-mcp-oauth-forward k3d-mock-mcp-oauth-down
-k3d-mock-mcp-oauth-up: ## Provision the dev realm and deploy OAuth Ping in k3d
+k3d-mock-mcp-oauth-up: ## Deploy OAuth Ping with Discovery and Keycloak in k3d
 	bash bin/k3d-mcp-oauth-up k3d-fred "$(K3D_CA_BUNDLE)"
 
 k3d-mock-mcp-oauth-forward: ## Forward the k3d OAuth ingress on port 8447
 	$(K3D_KUBECTL) -n kube-system port-forward service/mcp-oauth-dev-ingress 8447:8447 --address 127.0.0.1
 
-k3d-mock-mcp-oauth-down: ## Remove the k3d test deployment and keep the realm and keys
+k3d-mock-mcp-oauth-down: ## Remove both k3d mocks and keep the realm, keys and client registry
 	helm uninstall mcp-oauth-dev --kube-context k3d-fred --namespace fred-infra --ignore-not-found
 
 k3d-app: ## Deploy: FRED=swift|weaver APP=fred [DIR=... | RELEASE=...]; standalone: FRED=bench DIR=...
